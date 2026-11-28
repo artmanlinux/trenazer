@@ -204,16 +204,17 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
-  for (const id of ['who', 'setup', 'routes', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
+  for (const id of ['who', 'setup', 'routes', 'workouts', 'weditor', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
   $('nav').classList.toggle('hidden', v === 'who' || v === 'ride');
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   window.scrollTo(0, 0);
 }
-function renderAll() { renderProfiles(); renderRouteSel(); renderRoutes(); renderArchive(); }
+function renderAll() { renderProfiles(); renderRouteSel(); renderRoutes(); renderArchive(); renderWorkouts(); }
 document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.v === 'routes') { S.rsel = S.rsel || S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); }
   if (b.dataset.v === 'archive') renderArchive();
+  if (b.dataset.v === 'workouts') renderWorkouts();
   if (b.dataset.v === 'setup') { renderProfiles(); renderRouteSel(); }
   showView(b.dataset.v);
 });
@@ -435,16 +436,21 @@ function rideTrPill() {
 }
 $('demoP').addEventListener('input', () => { $('demoV').textContent = $('demoP').value + ' W'; });
 
-$('start').addEventListener('click', () => {
-  const r = routeById(S.set.routeId); if (!r) return;
+$('start').addEventListener('click', () => { const r = routeById(S.set.routeId); if (r) startRide(r, getBuilt(r), null); });
+function startRide(r, built, wo) {
   const p = prof();
-  Object.assign(R, { on: true, paused: false, route: r, b: getBuilt(r), p, mass: p.kg + p.bike, x: 0, v: 0, time: 0, kj: 0, rec: [], pHist: [], pAvg: 0, hrSum: 0, hrN: 0, pSum: 0, pN: 0, crank: 0, startDate: Date.now(), lastRec: -1, maxEle: 0, climbed: 0, lastEle: null });
-  $('rName').textContent = r.name;
-  $('rMeta').textContent = fmt(R.b.length / 1000) + ' km · ↑ ' + thou(R.b.ascent) + ' m · ' + r.file;
+  Object.assign(R, { on: true, paused: false, route: r, b: built, p, mass: p.kg + p.bike, x: 0, v: 0, time: 0, kj: 0, rec: [], pHist: [], pAvg: 0, hrSum: 0, hrN: 0, pSum: 0, pN: 0, crank: 0, startDate: Date.now(), lastRec: -1, maxEle: 0, climbed: 0, lastEle: null,
+    wo, wt: 0, woInt: 1, woSim: false, dist: 0, corr: 0, ergLast: null, ergT: 0, segIdx: -1, lastCorrT: 0 });
+  $('rName').textContent = wo ? wo.name : r.name;
+  $('rMeta').textContent = wo ? (r.id ? 'Po poti: ' + r.name : 'Ravna cesta') + ' · ' + hms(wo.total) + ' · TSS ' + woStats(wo.segs, p.ftp).tss : fmt(R.b.length / 1000) + ' km · ↑ ' + thou(R.b.ascent) + ' m · ' + r.file;
   $('pRider').textContent = p.name + ' · ' + fmt(p.kg, p.kg % 1 ? 1 : 0) + ' kg · FTP ' + p.ftp + ' W';
   $('pStr').textContent = S.set.strength + ' %';
-  $('demoBox').classList.toggle('hidden', !(S.set.demo && !BT.pm.connected && !BT.tr.connected));
+  $('demoBox').classList.toggle('hidden', !(S.set.demo && !BT.pm.connected && !BT.tr.connected) || !!wo);
   $('pause').textContent = 'Pavza';
+  for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
+  for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
+  document.querySelector('.rgrid').classList.toggle('wo', !!wo);
+  $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
   $('hzB').innerHTML = HZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -455,7 +461,7 @@ $('start').addEventListener('click', () => {
   R.last = performance.now(); R.camLo = null; R.ang = null;
   clearInterval(R.iv); R.iv = setInterval(tick, 100);
   resizeCanvases(); requestAnimationFrame(draw);
-});
+}
 $('pause').addEventListener('click', () => { R.paused = !R.paused; $('pause').textContent = R.paused ? 'Nadaljuj' : 'Pavza'; });
 $('end').addEventListener('click', () => finish(false));
 
@@ -463,7 +469,9 @@ function tick() {
   if (!R.on) return;
   const now = performance.now(); let dt = (now - R.last) / 1000; R.last = now;
   if (dt > 1) dt = 1;
-  const P = Math.max(0, curPower() || 0);
+  if (R.wo && !R.paused) woStep(dt);
+  let P = Math.max(0, curPower() || 0);
+  if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
   R.pHist.push(P); if (R.pHist.length > 30) R.pHist.shift();
   R.pAvg = R.pHist.reduce((a, b) => a + b, 0) / R.pHist.length;
   const here = routeAt(R.b, R.x);
@@ -472,12 +480,15 @@ function tick() {
   const g2 = routeAt(R.b, Math.min(R.b.length, R.x + Math.max(5, R.v * 2))).grade;
   const gs = g2 * S.set.strength / 100;
   R.sent = gs;
-  if (R.paused) { sendGrade(0); return; }
-  sendGrade(gs);
+  const ergNow = R.wo && !R.woSim && !(R.woSeg && R.woSeg.free);
+  if (R.paused) { if (!ergNow) sendGrade(0); return; }
+  if (ergNow) sendErg(R.woTarget + R.corr); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
   const rho = 1.225 * Math.exp(-here.ele / 8500);
   R.v = stepSpeed(R.v, P, here.grade, R.mass, dt, rho);
   R.k = spdOf(R.p) / 100;
-  R.x = Math.min(R.b.length, R.x + R.v * R.k * dt);
+  R.dist += R.v * R.k * dt;
+  R.x = R.x + R.v * R.k * dt;
+  if (R.wo && R.x >= R.b.length) R.x -= R.b.length; else R.x = Math.min(R.b.length, R.x);
   const moving = R.v > 0.3 || P > 0;
   if (moving) {
     R.time += dt; R.kj += P * dt / 1000;
@@ -490,13 +501,14 @@ function tick() {
   const sec = Math.floor(R.time);
   if (moving && sec !== R.lastRec) {
     R.lastRec = sec;
-    R.rec.push({ t: R.startDate + R.time * 1000, ele: here.ele, d: R.x, p: Math.round(P), hr: curHr(), cad: c != null ? Math.round(c) : null, v: R.v * (R.k || 1), bal: (S.set.srcP === 'pm' && BT.pm.connected && BT.pm.bal != null) ? BT.pm.bal : null });
+    R.rec.push({ t: R.startDate + R.time * 1000, ele: here.ele, d: R.wo ? R.dist : R.x, tg: R.wo ? Math.round(R.woTarget || 0) : null, wt: R.wo ? R.wt : null, p: Math.round(P), hr: curHr(), cad: c != null ? Math.round(c) : null, v: R.v * (R.k || 1), bal: (S.set.srcP === 'pm' && BT.pm.connected && BT.pm.bal != null) ? BT.pm.bal : null });
   }
-  if (R.x >= R.b.length - 0.5) finish(true);
+  if (R.wo) { if (R.wt >= R.wo.total) finish(true); }
+  else if (R.x >= R.b.length - 0.5) finish(true);
 }
 
 /* ---------------- drawing ---------------- */
-const cv = { map: $('map'), side: $('side'), prof: $('prof') };
+const cv = { map: $('map'), side: $('side'), prof: $('prof'), wog: $('wog') };
 function resizeCanvases() {
   const dpr = window.devicePixelRatio || 1;
   for (const k in cv) { const c = cv[k], r = c.getBoundingClientRect(); c.width = Math.max(10, r.width * dpr); c.height = Math.max(10, r.height * dpr); c._dpr = dpr; c._w = r.width; c._h = r.height; }
@@ -535,11 +547,11 @@ function draw() {
   setText('mC', c != null ? String(Math.round(c)) : '–');
   setText('mCs', c == null ? 'Ni podatka' : 'Iz: ' + ({ cd: 'merilca kadence', pm: 'merilca moči', tr: 'trenažerja' }[cadSource()] || 'testnega načina'));
   setText('sT', hms3(R.time));
-  setText('sD', fmt(R.x / 1000)); setText('sDt', '/ ' + fmt(b.length / 1000) + ' km');
+  setText('sD', fmt((R.wo ? R.dist : R.x) / 1000)); setText('sDt', R.wo ? 'km' : '/ ' + fmt(b.length / 1000) + ' km');
   setText('sE', thou(R.ele || 0)); setText('sEu', 'm · ↑ ' + thou(R.climbed) + ' m');
   setText('sK', thou(R.kj));
   const vAvg = R.time > 30 ? R.x / R.time : R.v * (R.k || 1);
-  setText('pPct', Math.round(R.x / b.length * 100) + ' %' + (vAvg > 0.5 ? ' · še ≈ ' + hms(Math.round((b.length - R.x) / vAvg)) : ''));
+  setText('pPct', R.wo ? Math.round(R.wt / R.wo.total * 100) + ' % vadbe · še ' + hms(R.wo.total - R.wt) : Math.round(R.x / b.length * 100) + ' %' + (vAvg > 0.5 ? ' · še ≈ ' + hms(Math.round((b.length - R.x) / vAvg)) : ''));
   // next km strip
   const strip = [];
   for (let i = 0; i < 5; i++) {
@@ -549,7 +561,7 @@ function draw() {
     strip.push(`<div style="background:${gradeColor(gg)}">${fmt(gg * 100, 0)} %</div>`);
   }
   const sh = strip.join(''); if ($('ahead')._h !== sh) { $('ahead').innerHTML = sh; $('ahead')._h = sh; }
-  drawMap(); drawSide(); drawProf();
+  drawMap(); drawSide(); if (R.wo) drawWorkout(); else drawProf();
   requestAnimationFrame(draw);
 }
 
@@ -765,6 +777,339 @@ function drawProf() {
 }
 
 /* ---------------- finish, history, TCX ---------------- */
+/* ---------------- workouts (ERG) ---------------- */
+// blok: { k: 'steady'|'ramp'|'reps'|'free', d (min), p (% FTP), to, d2, p2, r, cad, lab, lab2 }
+const st_ = (d, p, lab, cad) => ({ k: 'steady', d, p, lab, cad });
+const rp_ = (d, p, to, lab) => ({ k: 'ramp', d, p, to, lab });
+const re_ = (r, d, p, lab, d2, p2, lab2, cad) => ({ k: 'reps', r, d, p, lab, d2, p2, lab2: lab2 || 'Počitek', cad });
+const fr_ = (d, p, lab) => ({ k: 'free', d, p, lab });
+const WARM = rp_(10, 45, 70, 'Ogrevanje'), COOL = rp_(8, 55, 40, 'Ohlajanje');
+const WL = [
+  { id: 'b-ftp20', cat: 'Test', test: '20', name: 'FTP test 20 min', desc: 'Klasični test po Cogganu. Po ogrevanju 20 minut voziš na polno v prosti vožnji (brez ERG), sam določaš moč. FTP = 95 % povprečne moči testa.', b: [WARM, re_(3, 1, 110, 'Odpiranje', 1, 55), st_(5, 55, 'Lahko'), st_(5, 105, 'Odpiranje'), st_(5, 55, 'Lahko'), fr_(20, 100, 'Test: 20 min na polno'), rp_(10, 55, 40, 'Ohlajanje')] },
+  { id: 'b-ramp', cat: 'Test', test: 'ramp', name: 'Ramp test', desc: 'Vsako minuto +6 % FTP, dokler zmoreš. Ko ne gre več, klikni Končaj. FTP = 75 % najboljše minute. Krajši in lažji za glavo kot 20-minutni test.', b: [st_(5, 45, 'Ogrevanje')].concat(Array.from({ length: 18 }, (_, i) => st_(1, 50 + i * 6, 'Stopnja ' + (i + 1)))) },
+
+  { id: 'b-fat60', cat: 'Hujšanje', name: 'Kurjenje maščob 60 min', desc: 'Enakomerna vožnja v coni 2 (65–70 % FTP). Telo večino energije črpa iz maščob, napor pa je dovolj nizek, da ga lahko ponoviš 3–5-krat na teden. Za hujšanje šteje predvsem skupna poraba čez teden.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(45, 68, 'Cona 2', '85–95'), rp_(5, 60, 45, 'Ohlajanje')] },
+  { id: 'b-fat90', cat: 'Hujšanje', name: 'Kurjenje maščob 90 min', desc: 'Daljša različica za vikend. Več porabljenih kalorij pri nizkem naporu, dobra osnova za vzdržljivost.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(75, 68, 'Cona 2', '85–95'), rp_(5, 60, 45, 'Ohlajanje')] },
+  { id: 'b-tempo60', cat: 'Hujšanje', name: 'Tempo za kalorije 60 min', desc: 'Trije bloki v tempu (80 % FTP). Na uro porabiš okoli 20 % več kot v coni 2, a si še vedno lahko naslednji dan spet na kolesu.', b: [WARM, re_(3, 12, 80, 'Tempo', 3, 60, 'Lahko'), COOL] },
+  { id: 'b-hiit30', cat: 'Hujšanje', name: 'HIIT 30 min', desc: 'Za dneve z malo časa: 10 × 1 min trdo, 1 min lahko. Kratke trde ponovitve povečajo porabo tudi po vadbi. Ne več kot 2-krat na teden.', b: [rp_(6, 45, 70, 'Ogrevanje'), re_(10, 1, 120, 'Trdo', 1, 50, 'Lahko'), rp_(4, 55, 40, 'Ohlajanje')] },
+  { id: 'b-pyr45', cat: 'Hujšanje', name: 'Piramida 45 min', desc: 'Moč raste do praga in nazaj. Pestra vadba, ki hitro mine, z dobro porabo kalorij.', b: [rp_(8, 45, 65, 'Ogrevanje'), st_(3, 75, 'Stopnja 1'), st_(3, 85, 'Stopnja 2'), st_(3, 95, 'Stopnja 3'), st_(3, 105, 'Vrh'), st_(3, 95, 'Stopnja 3'), st_(3, 85, 'Stopnja 2'), st_(3, 75, 'Stopnja 1'), st_(8, 65, 'Cona 2'), rp_(8, 60, 40, 'Ohlajanje')] },
+  { id: 'b-dual75', cat: 'Hujšanje', name: 'Cona 2 + sweet spot 75 min', desc: 'Najprej dolgo enakomerno, nato dva sweet spot bloka. Veliko kalorij in hkrati napredek v moči.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(25, 68, 'Cona 2'), re_(2, 10, 88, 'Sweet spot', 5, 60, 'Lahko'), rp_(10, 60, 40, 'Ohlajanje')] },
+
+  { id: 'b-end2h', cat: 'Vzdržljivost', name: 'Vzdržljivost 2 h', desc: 'Dolga osnovna vožnja v coni 2. Temelj za vse ostalo.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(100, 68, 'Cona 2'), rp_(10, 60, 40, 'Ohlajanje')] },
+  { id: 'b-cad60', cat: 'Vzdržljivost', name: 'Cona 2 s kadenčnimi vajami', desc: 'Enakomerno v coni 2, vsakih 10 minut 2 minuti z visoko kadenco (105–115). Izboljša tehniko pedaliranja.', b: [rp_(10, 45, 65, 'Ogrevanje'), re_(4, 8, 68, 'Cona 2', 2, 68, 'Visoka kadenca', '105–115'), rp_(8, 60, 40, 'Ohlajanje')] },
+
+  { id: 'b-ss3x12', cat: 'Sweet spot', name: 'Sweet spot 3 × 12', desc: '88–93 % FTP: veliko koristi za FTP ob zmerni utrujenosti.', b: [WARM, re_(3, 12, 90, 'Sweet spot', 4, 50), COOL] },
+  { id: 'b-ss2x20', cat: 'Sweet spot', name: 'Sweet spot 2 × 20', desc: 'Daljša sweet spot intervala. Odlična priprava na 2 × 20 na pragu.', b: [WARM, re_(2, 20, 88, 'Sweet spot', 5, 50), COOL] },
+  { id: 'b-ss4x10', cat: 'Sweet spot', name: 'Sweet spot 4 × 10', desc: 'Krajši bloki, primerni za začetek strukturiranega treninga.', b: [WARM, re_(4, 10, 90, 'Sweet spot', 3, 50), COOL] },
+
+  { id: 'b-2x20', cat: 'Prag', name: '2 × 20 min na pragu', desc: 'Klasika za dvig FTP. Enakomerno, kadenca 85–95.', b: [WARM, re_(2, 20, 95, 'Prag', 5, 50, 'Počitek', '85–95'), COOL] },
+  { id: 'b-3x10', cat: 'Prag', name: '3 × 10 min na FTP', desc: 'Točno na FTP. Krajši bloki, a bolj intenzivni.', b: [WARM, re_(3, 10, 100, 'FTP', 5, 50), COOL] },
+  { id: 'b-ou', cat: 'Prag', name: 'Over-under 3 × 9', desc: 'Izmenjava tik pod in tik nad pragom. Nauči telo predelovati laktat.', b: [WARM, re_(3, 2, 95, 'Pod', 1, 105, 'Nad'), st_(5, 50, 'Počitek'), re_(3, 2, 95, 'Pod', 1, 105, 'Nad'), st_(5, 50, 'Počitek'), re_(3, 2, 95, 'Pod', 1, 105, 'Nad'), COOL] },
+
+  { id: 'b-vo5x4', cat: 'VO2max', name: 'VO2max 5 × 4 min', desc: 'Trdo. Dvigne zgornjo mejo zmogljivosti (VO2max).', b: [rp_(12, 45, 75, 'Ogrevanje'), re_(5, 4, 115, 'VO2max', 4, 50), COOL] },
+  { id: 'b-3015', cat: 'VO2max', name: '30/15 (Rønnestad) 3 × 13', desc: '13 × (30 s trdo, 15 s lahko), trikrat. Raziskave kažejo večji napredek kot pri klasičnih 4-minutnih intervalih.', b: [rp_(12, 45, 75, 'Ogrevanje'), re_(13, 0.5, 125, '30 s trdo', 0.25, 50, '15 s lahko'), st_(3, 50, 'Počitek'), re_(13, 0.5, 125, '30 s trdo', 0.25, 50, '15 s lahko'), st_(3, 50, 'Počitek'), re_(13, 0.5, 125, '30 s trdo', 0.25, 50, '15 s lahko'), COOL] },
+  { id: 'b-3030', cat: 'VO2max', name: '30/30 2 × 10', desc: '30 s trdo, 30 s lahko. Lažji uvod v VO2max trening.', b: [rp_(12, 45, 75, 'Ogrevanje'), re_(10, 0.5, 120, '30 s trdo', 0.5, 50, '30 s lahko'), st_(5, 50, 'Počitek'), re_(10, 0.5, 120, '30 s trdo', 0.5, 50, '30 s lahko'), COOL] },
+
+  { id: 'b-spr', cat: 'Šprint', name: 'Šprinti 8 × 30 s', desc: 'Kratki šprinti z dolgim počitkom. Šprinti so v prosti vožnji, da daš vse od sebe.', b: [rp_(12, 45, 75, 'Ogrevanje'), { k: 'reps', r: 8, d: 0.5, p: 160, lab: 'Šprint', d2: 4.5, p2: 50, lab2: 'Počitek', free1: true }, COOL] },
+
+  { id: 'b-rec45', cat: 'Regeneracija', name: 'Regeneracija 45 min', desc: 'Lahko vrtenje pod 55 % FTP za hitrejše okrevanje.', b: [st_(45, 50, 'Lahko', '90+')] },
+  { id: 'b-rec30', cat: 'Regeneracija', name: 'Lahko vrtenje 30 min', desc: 'Kratko razgibavanje dan po trdem treningu.', b: [st_(30, 50, 'Lahko')] }
+];
+const WCATS = ['Vse', 'Test', 'Hujšanje', 'Vzdržljivost', 'Sweet spot', 'Prag', 'VO2max', 'Šprint', 'Regeneracija', 'Moje'];
+const myWorkouts = () => LS.get('workouts', []);
+const allWorkouts = () => WL.concat(myWorkouts().map((w) => Object.assign({ cat: 'Moje' }, w, { mine: true })));
+const woById = (id) => allWorkouts().find((w) => w.id === id);
+function woExpand(blocks) {
+  const segs = []; let t = 0;
+  const push = (d, p0, p1, lab, free, cad) => { const sec = Math.round(d * 60); if (sec <= 0) return; segs.push({ t0: t, d: sec, p0, p1, lab, free: !!free, cad: cad || '' }); t += sec; };
+  for (const b of blocks) {
+    if (b.k === 'reps') for (let i = 0; i < b.r; i++) { push(b.d, b.p, b.p, (b.lab || 'Interval') + ' ' + (i + 1) + '/' + b.r, b.free1, b.cad); push(b.d2, b.p2, b.p2, b.lab2 || 'Počitek', false, ''); }
+    else if (b.k === 'ramp') push(b.d, b.p, b.to, b.lab || 'Rampa', false, b.cad);
+    else push(b.d, b.p, b.p, b.lab || (b.k === 'free' ? 'Prosta vožnja' : 'Enakomerno'), b.k === 'free', b.cad);
+  }
+  return { segs, total: t };
+}
+function woStats(segs, ftp) {
+  let tss = 0, kj = 0, sec = 0;
+  for (const g of segs) { const pm = (g.p0 + g.p1) / 2 / 100, pq = (g.p0 * g.p0 + g.p0 * g.p1 + g.p1 * g.p1) / 3 / 10000; tss += g.d / 3600 * pq * 100; kj += ftp * pm * g.d / 1000; sec += g.d; }
+  return { sec, tss: Math.round(tss), ifac: sec ? Math.sqrt(tss / (sec / 3600) / 100) : 0, kj: Math.round(kj) };
+}
+const zcol = (pct) => PZ[zoneOf(PZ, pct / 100)][2];
+function woBars(segs, total, opts = {}) {
+  const mx = 165, sel = opts.sel;
+  let h = `<div class="ftp" style="bottom:${(100 / mx * 100).toFixed(1)}%"></div>`;
+  for (const g of segs) {
+    const n = g.p0 !== g.p1 ? Math.max(2, Math.min(12, Math.round(g.d / 30))) : 1;
+    for (let k = 0; k < n; k++) {
+      const p = g.p0 + (g.p1 - g.p0) * (k + 0.5) / n, l = (g.t0 + g.d * k / n) / total * 100, w = g.d / n / total * 100 + 0.06;
+      const st = `left:${l.toFixed(2)}%;width:${w.toFixed(2)}%;height:${Math.min(100, p / mx * 100).toFixed(1)}%;background:${g.free ? 'repeating-linear-gradient(45deg,' + zcol(p) + ' 0 6px,#2c343e 6px 10px)' : zcol(p)}`;
+      if (opts.pick) h += `<button data-bi="${g.bi}" aria-label="${esc(g.lab)}" style="${st};opacity:${sel == null || g.bi === sel ? 1 : 0.55};${g.bi === sel ? 'box-shadow:inset 0 3px 0 #fff' : ''}"></button>`;
+      else h += `<i style="${st}"></i>`;
+    }
+  }
+  return h;
+}
+function axisHTML(total) {
+  const m = total / 60, step = m > 120 ? 30 : m > 60 ? 15 : m > 30 ? 10 : 5;
+  let h = '';
+  for (let x = 0; x <= m - step * 0.75; x += step) h += `<span style="left:${(x / m * 100).toFixed(1)}%">${x}</span>`;
+  return h + `<span style="right:0">${hms(total)}</span>`;
+}
+
+/* library */
+S.wcat = 0; S.wsel = 'b-2x20'; S.woRoute = LS.get('woRoute', false);
+function renderWorkouts() {
+  const p = prof(), cat = WCATS[S.wcat], list = allWorkouts().filter((w) => cat === 'Vse' || w.cat === cat);
+  $('woCats').innerHTML = WCATS.map((c, i) => `<button class="chip${i === S.wcat ? ' on' : ''}" data-i="${i}">${c}</button>`).join('');
+  $('woList').innerHTML = list.length ? list.map((w) => { const e = woExpand(w.b), st = woStats(e.segs, p.ftp); return `<button class="woc${w.id === S.wsel ? ' on' : ''}" data-id="${esc(w.id)}"><span class="top"><b>${esc(w.name)}</b><span>${esc(w.cat)}</span></span><span class="wograph" style="height:38px;display:block">${woBars(e.segs, e.total)}</span><span class="meta">${hms(e.total)} · TSS ${st.tss} · IF ${fmt(st.ifac, 2)} · ${thou(st.kj)} kcal</span></button>`; }).join('') : '<div class="empty">Ni vadb v tej skupini. Ustvari svojo z gumbom »+ Nova vadba« ali jo uvozi.</div>';
+  const w = woById(S.wsel) || list[0];
+  if (!w) { $('woDet').innerHTML = '<div class="empty">Izberi vadbo.</div>'; return; }
+  S.wsel = w.id;
+  const e = woExpand(w.b), st = woStats(e.segs, p.ftp);
+  const rows = w.b.map((b) => {
+    const W_ = (q) => Math.round(p.ftp * q / 100);
+    if (b.k === 'reps') return `<div class="worow"><span class="sw" style="background:${zcol(b.p)}"></span><span>${b.r} × (${fmtMin(b.d)} ${esc(b.lab || 'delo').toLowerCase()} + ${fmtMin(b.d2)} ${esc(b.lab2 || 'počitek').toLowerCase()})</span><span class="r sub">${hms(Math.round(b.r * (b.d + b.d2) * 60))}</span><span class="r"><b>${b.free1 ? 'na polno' : W_(b.p) + ' W'}</b> / ${W_(b.p2)} W</span></div>`;
+    if (b.k === 'ramp') return `<div class="worow"><span class="sw" style="background:${zcol((b.p + b.to) / 2)}"></span><span>${esc(b.lab || 'Rampa')}</span><span class="r sub">${hms(Math.round(b.d * 60))}</span><span class="r">${W_(b.p)} → ${W_(b.to)} W</span></div>`;
+    return `<div class="worow"><span class="sw" style="background:${zcol(b.p)}"></span><span>${esc(b.lab || '')}${b.cad ? ' <span class="sub">· kadenca ' + esc(b.cad) + '</span>' : ''}</span><span class="r sub">${hms(Math.round(b.d * 60))}</span><span class="r"><b>${b.k === 'free' ? 'prosto' : W_(b.p) + ' W'}</b> <span class="sub">${b.p} %</span></span></div>`;
+  }).join('');
+  const routes = S.routes.map((r) => `<option value="${esc(r.id)}"${r.id === S.set.routeId ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const ready = BT.tr.connected || S.set.demo;
+  $('woDet').innerHTML = `<div><div style="font:700 30px/1.05 var(--num)">${esc(w.name)}</div><div class="sub" style="margin-top:4px">${esc(w.desc || '')}</div></div>
+    <div class="wograph" style="height:150px">${woBars(e.segs, e.total)}</div><div class="woaxis">${axisHTML(e.total)}</div>
+    <div class="stats3" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">Trajanje</small><b>${hms(e.total)}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">TSS</small><b>${st.tss}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">IF</small><b>${fmt(st.ifac, 2)}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">Kalorije</small><b>${thou(st.kj)}</b></div></div>
+    <div class="sub" style="font-weight:500">Intervali za ${esc(p.name)} · FTP ${p.ftp} W</div>
+    <div style="max-height:260px;overflow:auto">${rows}</div>
+    <div class="dev" style="flex-wrap:wrap"><span class="grow"><b>Vozi po poti</b><small>Pot je za pogled, trenažer drži moč</small></span>${S.routes.length ? `<select id="woRt" class="inp" style="max-width:200px;color:var(--ink)">${routes}</select>` : '<span class="sub">ni poti</span>'}<button id="woRtT" class="toggle${S.woRoute && S.routes.length ? ' on' : ''}" aria-label="Vozi po poti" aria-pressed="${S.woRoute}"></button></div>
+    <div class="row" style="flex-wrap:wrap">${w.mine ? '<button id="woEdit" class="btn">Uredi</button><button id="woDel" class="btn danger">Izbriši</button>' : '<button id="woEdit" class="btn">Uredi kopijo</button>'}<button id="woDup" class="btn">Podvoji</button></div>
+    <button id="woGo" class="btn primary big"${ready ? '' : ' disabled'}>Začni vadbo · ERG</button>${ready ? '' : '<span class="sub" style="font-size:13px;text-align:center">Najprej poveži trenažer (Nova vožnja → Naprave) ali vklopi testni način.</span>'}`;
+  if ($('woRt')) $('woRt').addEventListener('change', () => { S.set.routeId = $('woRt').value; saveSet(); });
+  $('woRtT').addEventListener('click', () => { if (!S.routes.length) return; S.woRoute = !S.woRoute; LS.set('woRoute', S.woRoute); renderWorkouts(); });
+  $('woEdit').addEventListener('click', () => openEditor(w, !w.mine));
+  $('woDup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(w)); c.id = 'c' + Date.now(); c.name = w.name + ' (kopija)'; c.cat = w.mine ? w.cat : 'Moje'; delete c.mine; LS.set('workouts', myWorkouts().concat([c])); S.wsel = c.id; S.wcat = 0; renderWorkouts(); toast('Vadba podvojena.'); });
+  if ($('woDel')) $('woDel').addEventListener('click', () => { const bt = $('woDel'); if (!bt.dataset.armed) { bt.dataset.armed = 1; bt.textContent = 'Res izbriši?'; return; } LS.set('workouts', myWorkouts().filter((x) => x.id !== w.id)); S.wsel = 'b-2x20'; renderWorkouts(); });
+  $('woGo').addEventListener('click', () => {
+    const r = S.woRoute ? routeById(S.set.routeId) : null;
+    const wo = Object.assign({ id: w.id, name: w.name, test: w.test }, woExpand(w.b));
+    if (r) startRide(r, getBuilt(r), wo); else startRide(FLAT.r, FLAT.b, wo);
+  });
+}
+const fmtMin = (m) => m < 1 ? Math.round(m * 60) + ' s' : (m % 1 ? fmt(m, 1) : m) + ' min';
+$('woCats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.wcat = +b.dataset.i; renderWorkouts(); });
+$('woList').addEventListener('click', (e) => { const b = e.target.closest('.woc'); if (!b) return; S.wsel = b.dataset.id; renderWorkouts(); });
+$('woNew').addEventListener('click', () => openEditor({ id: null, name: 'Nova vadba', cat: 'Moje', b: [rp_(10, 45, 70, 'Ogrevanje'), st_(20, 90, 'Glavni del'), rp_(10, 55, 40, 'Ohlajanje')] }, true));
+// virtual flat road for workouts without a route
+const FLAT = (() => {
+  const n = 1001, lat = [], lon = [], ele = [], R0 = 10000 / (2 * Math.PI);
+  for (let i = 0; i < n; i++) { const a = i / (n - 1) * 2 * Math.PI; lat.push(46 + R0 * Math.sin(a) / 111320); lon.push(14.5 + R0 * (1 - Math.cos(a)) / (111320 * Math.cos(46 * Math.PI / 180))); ele.push(300 + Math.sin(a * 6) * 1.5); }
+  const s = { step: 10, lat, lon, ele, time: [] };
+  return { r: { id: null, name: 'Ravna cesta', file: '', s }, b: finishRoute(s, 80) };
+})();
+
+/* editor */
+S.we = null;
+const WE_TYPES = [['steady', 'Enakomerno', 90], ['ramp', 'Rampa', 60], ['reps', 'Ponovitve', 110], ['free', 'Prosto (brez ERG)', 100]];
+function openEditor(w, asCopy) {
+  S.we = { id: asCopy ? null : w.id, name: asCopy && w.id ? w.name + (w.mine ? '' : ' (moja)') : w.name, cat: w.mine || !w.id ? (w.cat || 'Moje') : 'Moje', desc: w.desc || '', b: JSON.parse(JSON.stringify(w.b)), sel: 0 };
+  $('weName').value = S.we.name;
+  renderEditor(); showView('weditor');
+}
+function renderEditor() {
+  const we = S.we, p = prof();
+  const e = woExpand(we.b); e.segs.forEach((g) => { g.bi = null; });
+  // map segments to blocks
+  let si = 0; we.b.forEach((b, bi) => { const n = b.k === 'reps' ? b.r * 2 : 1; for (let k = 0; k < n; k++) if (e.segs[si]) e.segs[si++].bi = bi; });
+  $('weGraph').innerHTML = e.total ? woBars(e.segs, e.total, { pick: true, sel: we.sel }) : '';
+  $('weAxis').innerHTML = e.total ? axisHTML(e.total) : '';
+  $('weCat').innerHTML = WCATS.slice(1).map((c) => `<button data-v="${c}" class="${c === we.cat ? 'on' : ''}">${c}</button>`).join('');
+  const inp = (f, v, lab, ph) => `<label class="inp"><input data-f="${f}" value="${esc(v == null ? '' : v)}" aria-label="${lab}" placeholder="${ph || ''}"></label>`;
+  $('weRows').innerHTML = we.b.map((b, i) => {
+    const name = { steady: 'Enakomerno', ramp: 'Rampa', reps: 'Ponovitve', free: 'Prosto' }[b.k];
+    const col = zcol(b.k === 'ramp' ? (b.p + b.to) / 2 : b.p);
+    return `<div class="werow${i === we.sel ? ' on' : ''}" data-i="${i}"><span class="mv"><button data-mv="-1" aria-label="Premakni gor">↑</button><button data-mv="1" aria-label="Premakni dol">↓</button></span>
+      <span class="nm"><span class="sw" style="width:12px;height:12px;border-radius:3px;background:${col};flex:none"></span><label class="inp" style="flex:1"><input data-f="lab" value="${esc(b.lab || '')}" aria-label="Ime bloka" placeholder="${name}"></label></span>
+      ${b.k === 'reps' ? inp('d', fmtN(b.d) + ' / ' + fmtN(b.d2), 'Trajanje dela in počitka', 'delo / počitek') : inp('d', fmtN(b.d), 'Trajanje')}
+      ${b.k === 'reps' ? inp('p', b.p + ' / ' + b.p2, 'Moč dela in počitka') : inp('p', b.p, 'Moč')}
+      ${b.k === 'ramp' ? inp('to', b.to, 'Končna moč') : '<span class="sub" style="text-align:center">–</span>'}
+      ${inp('cad', b.cad, 'Kadenca', 'poljubna')}
+      ${b.k === 'reps' ? inp('r', b.r, 'Ponovitve') : '<span class="sub" style="text-align:center">1</span>'}
+      <button class="btn danger" data-del="1" aria-label="Izbriši blok" style="width:40px;padding:0">✕</button></div>`;
+  }).join('') || '<div class="empty">Dodaj prvi blok.</div>';
+  $('wePal').innerHTML = WE_TYPES.map((t) => `<button class="palb" data-add="${t[0]}"><span style="width:10px;height:10px;border-radius:3px;background:${t[0] === 'free' ? '#9aa4ae' : zcol(t[2])}"></span>${t[1]}</button>`).join('');
+  const st = woStats(e.segs, p.ftp);
+  const zs = new Array(PZ.length).fill(0);
+  for (const g of e.segs) { const n = 10; for (let k = 0; k < n; k++) zs[zoneOf(PZ, (g.p0 + (g.p1 - g.p0) * (k + 0.5) / n) / 100)] += g.d / n; }
+  const keyB = we.b.filter((b) => b.k !== 'free').reduce((a, b) => (!a || b.p > a.p ? b : a), null);
+  $('weSum').innerHTML = `<div class="sub" style="font-weight:500">Povzetek</div>
+    <div class="stats3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">Trajanje</small><b>${hms(e.total)}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">TSS</small><b>${st.tss}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">IF</small><b>${fmt(st.ifac, 2)}</b></div><div class="rsel" style="padding:8px 10px"><small style="color:var(--mute);font-size:12px">Kalorije (${esc(p.name)})</small><b>${thou(st.kj)}</b></div></div>
+    <div class="sub" style="font-weight:500">Čas v conah</div>${zoneBars(PZ, zs)}
+    ${keyB ? `<div class="sub" style="font-weight:500;margin-top:4px">Najtežji blok (${keyB.p} %) za</div>` + S.profiles.map((q) => `<div class="row"><span class="av s" style="background:${q.color}">${esc(q.name[0].toUpperCase())}</span><span style="flex:1">${esc(q.name)}</span><b>${Math.round(q.ftp * keyB.p / 100)} W</b><span class="sub" style="width:80px;text-align:right;font-size:13px">FTP ${q.ftp}</span></div>`).join('') : ''}`;
+}
+const fmtN = (x) => String(+(+x).toFixed(2)).replace('.', ',');
+const pnum = (v, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : d; };
+$('weGraph').addEventListener('click', (e) => { const b = e.target.closest('button[data-bi]'); if (!b) return; S.we.sel = +b.dataset.bi; renderEditor(); });
+$('weCat').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.we.cat = b.dataset.v; renderEditor(); });
+$('wePal').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  const k = b.dataset.add, nb = k === 'reps' ? re_(5, 3, 110, 'Interval', 3, 50) : k === 'ramp' ? rp_(5, 50, 75, 'Rampa') : k === 'free' ? fr_(10, 100, 'Prosta vožnja') : st_(10, 75, 'Enakomerno');
+  S.we.b.splice(S.we.sel + 1, 0, nb); S.we.sel = Math.min(S.we.b.length - 1, S.we.sel + 1); renderEditor();
+});
+$('weRows').addEventListener('click', (e) => {
+  const row = e.target.closest('.werow'); if (!row) return;
+  const i = +row.dataset.i, mv = e.target.closest('[data-mv]'), del = e.target.closest('[data-del]');
+  if (mv) { const j = i + +mv.dataset.mv; if (j >= 0 && j < S.we.b.length) { const t = S.we.b[i]; S.we.b[i] = S.we.b[j]; S.we.b[j] = t; S.we.sel = j; renderEditor(); } return; }
+  if (del) { S.we.b.splice(i, 1); S.we.sel = Math.max(0, Math.min(S.we.sel, S.we.b.length - 1)); renderEditor(); return; }
+  if (S.we.sel !== i && !e.target.closest('input')) { S.we.sel = i; renderEditor(); }
+  else S.we.sel = i;
+});
+$('weRows').addEventListener('change', (e) => {
+  const inp = e.target.closest('input[data-f]'), row = e.target.closest('.werow'); if (!inp || !row) return;
+  const b = S.we.b[+row.dataset.i], f = inp.dataset.f, v = inp.value.trim();
+  const two = (str, a, c) => { const q = str.split('/'); return [pnum(q[0], a), pnum(q[1] != null ? q[1] : q[0], c)]; };
+  if (f === 'lab') b.lab = v;
+  else if (f === 'cad') b.cad = v;
+  else if (f === 'd') { if (b.k === 'reps') { const [x, y] = two(v, b.d, b.d2); b.d = Math.max(0.1, Math.min(240, x)); b.d2 = Math.max(0, Math.min(240, y)); } else b.d = Math.max(0.1, Math.min(600, pnum(v, b.d))); }
+  else if (f === 'p') { if (b.k === 'reps') { const [x, y] = two(v, b.p, b.p2); b.p = Math.max(20, Math.min(250, Math.round(x))); b.p2 = Math.max(20, Math.min(250, Math.round(y))); } else b.p = Math.max(20, Math.min(250, Math.round(pnum(v, b.p)))); }
+  else if (f === 'to') b.to = Math.max(20, Math.min(250, Math.round(pnum(v, b.to))));
+  else if (f === 'r') b.r = Math.max(1, Math.min(50, Math.round(pnum(v, b.r))));
+  renderEditor();
+});
+$('weName').addEventListener('change', () => { S.we.name = $('weName').value.trim() || S.we.name; });
+const closeEditor = () => { renderWorkouts(); showView('workouts'); };
+$('weBack').addEventListener('click', (e) => { e.preventDefault(); closeEditor(); });
+$('weCancel').addEventListener('click', closeEditor);
+$('weSave').addEventListener('click', () => {
+  const we = S.we; if (!we.b.length) { toast('Vadba nima nobenega bloka.'); return; }
+  we.name = $('weName').value.trim() || we.name;
+  const list = myWorkouts(), w = { id: we.id || 'c' + Date.now(), name: we.name, cat: we.cat, desc: we.desc, b: we.b };
+  const i = list.findIndex((x) => x.id === w.id); if (i >= 0) list[i] = w; else list.push(w);
+  LS.set('workouts', list); S.wsel = w.id; S.wcat = WCATS.indexOf(w.cat) > 0 ? WCATS.indexOf(w.cat) : 0; toast('Vadba shranjena.'); closeEditor();
+});
+
+/* import .zwo / .erg / .mrc */
+function parseZWO(text) {
+  const d = new DOMParser().parseFromString(text, 'application/xml');
+  const wk = d.getElementsByTagName('workout')[0]; if (!wk) throw new Error('Ni Zwift vadbe.');
+  const A = (el, k, def) => { const v = el.getAttribute(k) || el.getAttribute(k.toLowerCase()); return v != null ? parseFloat(v) : def; };
+  const b = [];
+  for (const el of wk.children) {
+    const n = el.tagName.toLowerCase(), dur = A(el, 'Duration', 0) / 60, cad = el.getAttribute('Cadence') || '';
+    if (n === 'warmup' || n === 'cooldown' || n === 'ramp') b.push(Object.assign(rp_(dur, Math.round(A(el, 'PowerLow', 0.5) * 100), Math.round(A(el, 'PowerHigh', 0.5) * 100), n === 'warmup' ? 'Ogrevanje' : n === 'cooldown' ? 'Ohlajanje' : 'Rampa'), { cad }));
+    else if (n === 'steadystate') b.push(st_(dur, Math.round(A(el, 'Power', 0.6) * 100), 'Enakomerno', cad));
+    else if (n === 'intervalst') b.push(re_(A(el, 'Repeat', 1), A(el, 'OnDuration', 60) / 60, Math.round(A(el, 'OnPower', 1) * 100), 'Interval', A(el, 'OffDuration', 60) / 60, Math.round(A(el, 'OffPower', 0.5) * 100), 'Počitek', el.getAttribute('Cadence') || ''));
+    else if (n === 'freeride' || n === 'maxeffort') b.push(fr_(dur, 100, n === 'maxeffort' ? 'Na polno' : 'Prosta vožnja'));
+  }
+  const nm = d.getElementsByTagName('name')[0], ds = d.getElementsByTagName('description')[0];
+  return { name: nm ? nm.textContent.trim() : '', desc: ds ? ds.textContent.trim() : '', b };
+}
+function parseERG(text, isMrc) {
+  const lines = text.split(/\r?\n/); let ftp = prof().ftp, inData = false; const pts = []; let name = '', desc = '';
+  for (const l of lines) {
+    const t = l.trim();
+    if (/^FTP\s*=/i.test(t)) ftp = parseFloat(t.split('=')[1]) || ftp;
+    if (/^FILE NAME\s*=/i.test(t)) name = t.split('=').slice(1).join('=').trim();
+    if (/^DESCRIPTION\s*=/i.test(t)) desc = t.split('=').slice(1).join('=').trim();
+    if (/^\[COURSE DATA\]/i.test(t)) { inData = true; continue; }
+    if (/^\[END COURSE DATA\]/i.test(t)) { inData = false; continue; }
+    if (inData) { const q = t.split(/\s+/).map(parseFloat); if (q.length >= 2 && isFinite(q[0]) && isFinite(q[1])) pts.push(q); }
+  }
+  if (pts.length < 2) throw new Error('V datoteki ni podatkov o vadbi.');
+  const pc = (v) => Math.round(isMrc ? v : v / ftp * 100), b = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const d = pts[i + 1][0] - pts[i][0]; if (d <= 0) continue;
+    const a = pc(pts[i][1]), z = pc(pts[i + 1][1]);
+    b.push(a === z ? st_(d, a, 'Enakomerno') : rp_(d, a, z, 'Rampa'));
+  }
+  return { name, desc, b };
+}
+$('woImp').addEventListener('change', async (e) => {
+  let n = 0;
+  for (const f of e.target.files) {
+    try {
+      const t = await f.text(), ext = f.name.split('.').pop().toLowerCase();
+      const w = ext === 'zwo' ? parseZWO(t) : parseERG(t, ext === 'mrc');
+      if (!w.b.length) throw new Error('Vadba je prazna.');
+      const list = myWorkouts(); const id = 'c' + Date.now() + n;
+      list.push({ id, name: w.name || f.name.replace(/\.\w+$/, ''), cat: 'Moje', desc: w.desc || 'Uvoženo iz ' + f.name, b: w.b });
+      LS.set('workouts', list); S.wsel = id; n++;
+    } catch (err) { toast(f.name + ': ' + err.message, 6000); }
+  }
+  e.target.value = '';
+  if (n) { S.wcat = WCATS.indexOf('Moje'); renderWorkouts(); toast('Uvoženih vadb: ' + n); }
+});
+
+/* ERG control during ride */
+function sendErg(w) {
+  if (!BT.tr.ctrl) return;
+  const now = performance.now(), v = Math.max(0, Math.min(2000, Math.round(w)));
+  if (R.ctl === 'erg' && R.ergLast != null && Math.abs(v - R.ergLast) < 1 && now - R.ergT < 3000) return;
+  if (now - R.ergT < 700) return;
+  R.ctl = 'erg'; R.ergLast = v; R.ergT = now;
+  cpWrite([0x05, v & 0xff, (v >> 8) & 0xff]);
+}
+function woStep(dt) {
+  const wo = R.wo;
+  R.wt = Math.min(wo.total, R.wt + dt);
+  let i = R.segIdx < 0 ? 0 : R.segIdx;
+  while (i < wo.segs.length - 1 && R.wt >= wo.segs[i].t0 + wo.segs[i].d) i++;
+  if (i !== R.segIdx) { R.segIdx = i; R.segStart = performance.now(); }
+  const g = wo.segs[i], f = Math.min(1, (R.wt - g.t0) / g.d);
+  R.woSeg = g;
+  R.woPct = (g.p0 + (g.p1 - g.p0) * f) * R.woInt;
+  R.woTarget = R.p.ftp * R.woPct / 100;
+  // power match: correct trainer target with the power meter
+  const now = performance.now();
+  if (S.set.srcP === 'pm' && BT.pm.connected && fresh(BT.pm.tP) && BT.tr.connected && !g.free && !R.woSim && now - R.segStart > 8000 && now - R.lastCorrT > 1000) {
+    R.lastCorrT = now;
+    const c = curCad();
+    if (c == null || c > 40) { const err = R.woTarget - R.pAvg; R.corr = Math.max(-R.woTarget * 0.15, Math.min(R.woTarget * 0.15, R.corr + 0.12 * err)); }
+  }
+}
+$('woMinus').addEventListener('click', () => { R.woInt = Math.max(0.5, Math.round((R.woInt - 0.05) * 100) / 100); $('woInt').textContent = Math.round(R.woInt * 100) + ' %'; });
+$('woPlus').addEventListener('click', () => { R.woInt = Math.min(1.5, Math.round((R.woInt + 0.05) * 100) / 100); $('woInt').textContent = Math.round(R.woInt * 100) + ' %'; });
+$('woSkip').addEventListener('click', () => { if (!R.wo) return; const g = R.wo.segs[Math.max(0, R.segIdx)]; R.wt = Math.min(R.wo.total - 0.5, g.t0 + g.d + 0.01); });
+$('woMode').addEventListener('click', () => { R.woSim = !R.woSim; $('woMode').textContent = R.woSim ? 'Nazaj na ERG' : 'Način naklona'; lastSent = null; lastSentT = 0; R.ergLast = null; });
+function drawWorkout() {
+  const wo = R.wo, g = R.woSeg; if (!wo || !g) return;
+  const i = R.segIdx, left = g.t0 + g.d - R.wt, nx = wo.segs[i + 1];
+  const pct = R.woPct || 0, free = g.free || R.woSim;
+  $('woT').style.background = free ? '#9aa4ae' : zcol(pct);
+  setText('woLab', g.lab + (free ? ' · prosto' : ' · ' + PZ[zoneOf(PZ, pct / 100)][1].split(' · ')[0]));
+  setText('woPct', free ? (R.woSim ? 'način naklona' : 'brez ERG') : Math.round(pct) + ' % FTP');
+  $('woTgt').innerHTML = free ? (g.p0 >= 100 ? 'na polno' : '~' + Math.round(R.woTarget) + '<span style="font-size:.4em"> W</span>') : Math.round(R.woTarget) + '<span style="font-size:.4em"> W</span>';
+  setText('woLeft', hms(Math.ceil(left)));
+  $('woProg').style.width = ((R.wt - g.t0) / g.d * 100).toFixed(1) + '%';
+  const P = Math.round(R.pAvg), dd = P - Math.round(R.woTarget);
+  setText('woAct', 'Tvoja moč: ' + P + ' W' + (free ? '' : ' (' + (dd > 0 ? '+' : '') + dd + ' W)'));
+  setText('woNext', nx ? 'Naprej: ' + nx.lab + ' · ' + hms(nx.d) + (nx.free ? '' : ' · ' + Math.round(R.p.ftp * nx.p0 * R.woInt / 100) + ' W') : 'Zadnji interval');
+  const st = R.time > 0 ? Math.round(R.time * npOf(R.rec.map((q) => q.p)) ** 2 / (R.p.ftp ** 2 * 3600) * 100) : 0;
+  setText('woNote', hms(R.wt) + ' od ' + hms(wo.total) + ' · TSS ' + st + (R.corr && Math.abs(R.corr) >= 1 ? ' · popravek merilca ' + (R.corr > 0 ? '+' : '') + Math.round(R.corr) + ' W' : ''));
+  $('ergPill').className = 'pill ' + (free ? '' : 'ok'); $('ergPill').textContent = free ? (R.woSim ? 'Naklon' : 'Prosto') : 'ERG · ' + Math.round(R.woTarget) + ' W';
+  // graph
+  const c = cv.wog; if (!c._w) return;
+  const x = ctxOf(c), W = c._w, H = c._h - 2, mx = 165, T = wo.total;
+  const X = (t) => t / T * W, Y = (p) => H - Math.min(1, p / mx) * H;
+  for (const s of wo.segs) {
+    const n = s.p0 !== s.p1 ? Math.max(2, Math.round(s.d / 20)) : 1;
+    for (let k = 0; k < n; k++) {
+      const p = (s.p0 + (s.p1 - s.p0) * (k + 0.5) / n) * R.woInt, t0 = s.t0 + s.d * k / n, t1 = t0 + s.d / n;
+      x.globalAlpha = t1 <= R.wt ? 0.95 : t0 < R.wt ? 0.8 : 0.35;
+      x.fillStyle = s.free ? '#6b7480' : zcol(p); x.fillRect(X(t0), Y(p), Math.max(1, X(t1) - X(t0) + 0.5), H - Y(p));
+    }
+  }
+  x.globalAlpha = 1;
+  x.strokeStyle = '#3ddc84'; x.setLineDash([5, 5]); x.globalAlpha = 0.6; x.beginPath(); x.moveTo(0, Y(100)); x.lineTo(W, Y(100)); x.stroke(); x.setLineDash([]); x.globalAlpha = 1;
+  // actual power (5 s average) along workout time
+  const rec = R.rec; if (rec.length > 2) {
+    x.strokeStyle = '#ffffff'; x.lineWidth = 1.5; x.beginPath();
+    const step = Math.max(1, Math.floor(rec.length / W));
+    let acc = 0; const q = [];
+    for (let k = 0; k < rec.length; k++) { acc += rec[k].p; if (k >= 5) acc -= rec[k - 5].p; q.push(acc / Math.min(k + 1, 5)); }
+    for (let k = 0; k < rec.length; k += step) { const px = X(rec[k].wt || 0), py = Y(q[k] / R.p.ftp * 100); k ? x.lineTo(px, py) : x.moveTo(px, py); }
+    x.stroke();
+  }
+  x.fillStyle = '#fff'; x.fillRect(X(R.wt) - 1, 0, 2, H);
+}
+
 /* ---------------- ride analysis ---------------- */
 const DUR = [[5, '5 s'], [60, '1 min'], [300, '5 min'], [1200, '20 min'], [3600, '60 min']];
 function bestAvg(p, w) {
@@ -806,17 +1151,27 @@ async function finish(complete) {
   try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { }
   const p = R.p, r = R.route;
   const prev = bestFor(r.id, p.id);
-  const ride = Object.assign({ id: 'x' + Date.now(), routeId: r.id, routeName: r.name, pid: p.id, date: R.startDate, complete }, analyze(R.rec, p, R.time, R.x, R.climbed, R.kj));
+  const wo = R.wo;
+  const ride = Object.assign({ id: 'x' + Date.now(), routeId: r.id, routeName: wo ? wo.name + (r.id ? ' · ' + r.name : '') : r.name, pid: p.id, date: R.startDate, complete: wo ? false : complete, wo: wo ? { id: wo.id, name: wo.name, done: complete } : null }, analyze(R.rec, p, R.time, R.wo ? R.dist : R.x, R.climbed, R.kj));
   R.lastRide = ride;
   if (R.time > 30) { await dbPut('rides', ride); S.rides.push(ride); }
-  $('sumT').textContent = complete ? 'Bravo, ' + p.name + '!' : 'Vožnja končana';
-  $('sumS').textContent = r.name + (complete ? ' · cela pot' : ' · prevoženo ' + Math.round(R.x / R.b.length * 100) + ' % poti') + (R.time > 30 ? ' · shranjeno v arhiv' : ' · prekratko za arhiv');
+  $('sumT').textContent = complete ? 'Bravo, ' + p.name + '!' : (wo ? 'Vadba končana' : 'Vožnja končana');
+  $('sumS').textContent = (wo ? wo.name + (complete ? ' · cela vadba' : ' · opravljeno ' + Math.round(R.wt / wo.total * 100) + ' %') : r.name + (complete ? ' · cela pot' : ' · prevoženo ' + Math.round(R.x / R.b.length * 100) + ' % poti')) + (R.time > 30 ? ' · shranjeno v arhiv' : ' · prekratko za arhiv');
   $('sumG').innerHTML = [['Čas', hms3(ride.time)], ['Razdalja', fmt(ride.dist / 1000) + ' km'], ['Vzpon', '↑ ' + thou(ride.climbed) + ' m'], ['Povp. moč', Math.round(ride.avgP) + ' W'], ['Norm. moč', Math.round(ride.np) + ' W'], ['TSS', Math.round(ride.tss)], ['Povp. utrip', ride.avgHr ? Math.round(ride.avgHr) : '–'], ['Povp. hitrost', fmt(ride.avgSpd * 3.6) + ' km/h'], ['Kalorije', thou(ride.kj) + ' kcal']].map((a) => `<div><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
   $('sumBest').innerHTML = !complete ? 'Najboljši čas se šteje samo za prevoženo celo pot.' : !prev ? 'Prvi čas na tej poti je zapisan.' : ride.time < prev.time ? 'Nov osebni rekord! Hitreje za <b>' + hms(prev.time - ride.time) + '</b>.' : 'Do osebnega rekorda (' + hms3(prev.time) + ') je manjkalo <b>' + hms(ride.time - prev.time) + '</b>.';
   const eAfter = eftpAt(myRides(p.id), Date.now());
   if (R.time > 30 && eAfter && eAfter.v - p.ftp >= Math.max(3, p.ftp * 0.02)) {
     $('sumBest').innerHTML += `<div style="margin-top:8px">Ocena tvojega FTP je zrasla na <b>${eAfter.v} W</b> (zdaj ${p.ftp} W). <button class="btn primary" id="sumFtp" style="margin-left:8px">Posodobi FTP</button></div>`;
     $('sumFtp').addEventListener('click', () => { setFtp(p, eAfter.v); $('sumFtp').replaceWith('✓ posodobljeno'); });
+  }
+  if (wo) {
+    $('sumBest').innerHTML = complete ? 'Vadba opravljena do konca.' : 'Vadba ni bila opravljena do konca.';
+    const pw = R.rec.map((q) => q.p);
+    let ftpRes = null;
+    if (wo.test === '20') { const tseg = wo.segs.find((g) => g.free && g.d >= 1100); if (tseg && R.wt >= tseg.t0 + tseg.d - 5) { const sc = R.rec.length / Math.max(1, R.wt); const a0 = Math.floor(tseg.t0 * sc), a1 = Math.floor((tseg.t0 + tseg.d) * sc); const xs = pw.slice(a0, a1); if (xs.length > 600) ftpRes = Math.round(0.95 * xs.reduce((u, v) => u + v, 0) / xs.length); } }
+    if (wo.test === 'ramp') { const b1 = bestAvg(pw, 60); if (b1) ftpRes = Math.round(0.75 * b1); }
+    if (ftpRes) { $('sumBest').innerHTML = `Rezultat testa: <b>FTP ${ftpRes} W</b> (${fmt(ftpRes / p.kg, 2)} W/kg). Prej nastavljen: ${p.ftp} W. <button class="btn primary" id="sumFtp2" style="margin-left:8px">Nastavi FTP na ${ftpRes} W</button>`; $('sumFtp2').addEventListener('click', () => { setFtp(p, ftpRes); $('sumFtp2').replaceWith('✓ posodobljeno'); }); }
+    else if (wo.test) $('sumBest').innerHTML += ' Test ni bil opravljen dovolj dolgo za izračun FTP.';
   }
   $('sumTcx').disabled = R.rec.length < 2;
   $('sumDlg').showModal();
@@ -828,7 +1183,7 @@ function exportTCX(ride) {
   const route = routeById(ride.routeId), b = route ? getBuilt(route) : null, iso = (t) => new Date(t).toISOString();
   const step = ride.time / s.p.length;
   const tp = s.p.map((pw, i) => {
-    const pos = b ? routeAt(b, s.d[i]) : null;
+    const pos = b ? routeAt(b, s.d[i] % b.length) : null;
     return `<Trackpoint><Time>${iso(ride.date + i * step * 1000)}</Time>${pos ? `<Position><LatitudeDegrees>${pos.lat.toFixed(7)}</LatitudeDegrees><LongitudeDegrees>${pos.lon.toFixed(7)}</LongitudeDegrees></Position>` : ''}<AltitudeMeters>${(s.ele[i] / 10).toFixed(1)}</AltitudeMeters><DistanceMeters>${s.d[i]}</DistanceMeters>${s.hr[i] ? `<HeartRateBpm><Value>${s.hr[i]}</Value></HeartRateBpm>` : ''}${s.cad[i] ? `<Cadence>${Math.min(254, s.cad[i])}</Cadence>` : ''}<Extensions><ns3:TPX><ns3:Speed>${(s.v[i] / 100).toFixed(2)}</ns3:Speed><ns3:Watts>${pw}</ns3:Watts></ns3:TPX></Extensions></Trackpoint>`;
   }).join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -972,12 +1327,12 @@ function renderArchive() {
   $('aZones').innerHTML = zs.some((v) => v) ? zoneBars(Z, zs) : '<div class="empty">' + (S.azt === 'h' ? 'Ni podatkov o utripu v tem obdobju.' : 'Ni voženj v tem obdobju.') + '</div>';
   document.querySelectorAll('#aZt button').forEach((b) => b.classList.toggle('on', b.dataset.v === S.azt));
   // routes ridden (by this rider, all time)
-  const byR = new Map(); for (const x of all) { if (!byR.has(x.routeId)) byR.set(x.routeId, []); byR.get(x.routeId).push(x); }
+  const byR = new Map(); for (const x of all) { if (!x.routeId || x.wo) continue; if (!byR.has(x.routeId)) byR.set(x.routeId, []); byR.get(x.routeId).push(x); }
   $('aRoutes').innerHTML = byR.size ? [...byR.entries()].map(([id, xs]) => { const r = routeById(id), bst = bestFor(id, p.id); return `<div class="pr" style="grid-template-columns:minmax(0,1fr) 60px 80px;cursor:${r ? 'pointer' : 'default'}" data-route="${esc(id)}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600">${esc(r ? r.name : (xs[0].routeName || 'Izbrisana pot'))}</span><span class="r sub">${xs.length}×</span><span class="r">${bst ? hms3(bst.time) : '–'}</span></div>`; }).join('') + '<div class="sub" style="font-size:12px;margin-top:6px">Število voženj · najboljši čas za celo pot</div>' : '<div class="empty">Še nisi prevozil nobene poti.</div>';
   // table
   $('aCount').textContent = rs.length + ' ' + voz(rs.length) + ' v izbranem obdobju';
   $('aTable').innerHTML = `<thead><tr><th>Datum</th><th>Pot</th><th class="r">Čas</th><th class="r">Razdalja</th><th class="r">Vzpon</th><th class="r">Povp. moč</th><th class="r">NP</th><th class="r">Utrip</th><th class="r">TSS</th><th class="r">kcal</th></tr></thead><tbody>` +
-    (rs.length ? rs.map((x) => `<tr data-id="${esc(x.id)}" tabindex="0"><td>${dLong(x.date)}</td><td class="nm">${esc((routeById(x.routeId) || {}).name || x.routeName || 'Pot')}${x.complete ? ' <span title="Cela pot" style="color:#3ddc84">✓</span>' : ''}</td><td class="r">${hms3(x.time)}</td><td class="r">${fmt(x.dist / 1000)} km</td><td class="r">${thou(x.climbed || 0)} m</td><td class="r">${Math.round(x.avgP || 0)} W</td><td class="r">${x.np ? Math.round(x.np) + ' W' : '–'}</td><td class="r">${x.avgHr ? Math.round(x.avgHr) : '–'}</td><td class="r">${x.tss != null ? Math.round(x.tss) : '–'}</td><td class="r">${thou(x.kj || 0)}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Ni voženj v tem obdobju.</td></tr>') + '</tbody>';
+    (rs.length ? rs.map((x) => `<tr data-id="${esc(x.id)}" tabindex="0"><td>${dLong(x.date)}</td><td class="nm">${esc(x.wo ? x.routeName : (routeById(x.routeId) || {}).name || x.routeName || 'Pot')}${x.complete ? ' <span title="Cela pot" style="color:#3ddc84">✓</span>' : ''}</td><td class="r">${hms3(x.time)}</td><td class="r">${fmt(x.dist / 1000)} km</td><td class="r">${thou(x.climbed || 0)} m</td><td class="r">${Math.round(x.avgP || 0)} W</td><td class="r">${x.np ? Math.round(x.np) + ' W' : '–'}</td><td class="r">${x.avgHr ? Math.round(x.avgHr) : '–'}</td><td class="r">${x.tss != null ? Math.round(x.tss) : '–'}</td><td class="r">${thou(x.kj || 0)}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Ni voženj v tem obdobju.</td></tr>') + '</tbody>';
 }
 $('aPer').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.aper = +b.dataset.i; renderArchive(); });
 $('aWk').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.awk = b.dataset.v; renderArchive(); });
@@ -990,7 +1345,7 @@ function openRide(id) {
   const x = S.rides.find((q) => q.id === id); if (!x) return;
   S.openRide = x;
   const r = routeById(x.routeId);
-  $('rdT').textContent = (r ? r.name : x.routeName) || 'Vožnja';
+  $('rdT').textContent = (x.wo ? x.routeName : r ? r.name : x.routeName) || 'Vožnja';
   $('rdS').textContent = dLong(x.date) + ' ob ' + new Date(x.date).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }) + ' · ' + prof().name + (x.complete ? ' · cela pot' : '') + (x.ftp ? ' · FTP takrat ' + x.ftp + ' W' : '');
   const st = [['Čas', hms3(x.time)], ['Razdalja', fmt(x.dist / 1000) + ' km'], ['Vzpon', thou(x.climbed || 0) + ' m'], ['Povp. hitrost', fmt((x.avgSpd || x.dist / x.time) * 3.6) + ' km/h'], ['Povp. moč', Math.round(x.avgP || 0) + ' W'], ['Norm. moč', x.np ? Math.round(x.np) + ' W' : '–'], ['Maks. moč', x.maxP ? x.maxP + ' W' : '–'],
     ['IF', x.ifac ? fmt(x.ifac, 2) : '–'], ['TSS', x.tss != null ? Math.round(x.tss) : '–'], ['Povp. utrip', x.avgHr ? Math.round(x.avgHr) : '–'], ['Maks. utrip', x.maxHr || '–'], ['Povp. kadenca', x.avgCad ? Math.round(x.avgCad) : '–'], ['L/D', x.bal != null ? Math.round(x.bal) + '/' + Math.round(100 - x.bal) : '–'], ['Kalorije', thou(x.kj || 0)]];

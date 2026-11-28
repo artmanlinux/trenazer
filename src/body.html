@@ -4,6 +4,7 @@
   <div class="tabs" role="tablist">
     <button data-v="setup" role="tab">Nova vožnja</button>
     <button data-v="routes" role="tab">Poti</button>
+    <button data-v="workouts" role="tab">Vadbe</button>
     <button data-v="archive" role="tab">Arhiv vadbe</button>
   </div>
   <div id="btWarn" class="err hidden" style="margin-left:auto;font-size:13px;max-width:420px"></div>
@@ -124,6 +125,46 @@
   </div>
 </dialog>
 
+<!-- ===================== VADBE ===================== -->
+<section id="workouts" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap">
+    <div><h1>Vadbe</h1><div class="sub">Strukturirani treningi v načinu ERG · moč v % FTP, zato ustrezajo vsem kolesarjem</div></div>
+    <div class="row"><label class="btn" style="display:flex;align-items:center">Uvozi (.zwo, .erg, .mrc)<input id="woImp" type="file" accept=".zwo,.erg,.mrc" multiple class="hidden"></label><button id="woNew" class="btn primary">+ Nova vadba</button></div>
+  </header>
+  <div class="routes-grid" style="grid-template-columns:minmax(0,1fr) 500px">
+    <section class="card" style="min-height:0">
+      <div class="chips" id="woCats"></div>
+      <div id="woList" class="wolist"></div>
+    </section>
+    <aside class="card" id="woDet"></aside>
+  </div>
+</section>
+
+<!-- ===================== UREJEVALNIK VADBE ===================== -->
+<section id="weditor" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap;align-items:flex-end">
+    <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:300px">
+      <a href="#" id="weBack" style="font-size:14px;text-decoration:none">← Vadbe</a>
+      <label class="inp" style="height:52px;max-width:560px"><input id="weName" aria-label="Ime vadbe" style="font:700 28px var(--num)"></label>
+    </div>
+    <div class="row" style="flex-wrap:wrap">
+      <span class="sub">Vrsta</span><div class="seg" id="weCat"></div>
+      <button id="weCancel" class="btn">Prekliči</button><button id="weSave" class="btn primary">Shrani vadbo</button>
+    </div>
+  </header>
+  <section class="card"><div class="row between"><span class="sub" style="font-weight:500">Potek vadbe · klikni blok za urejanje</span><span style="color:#3ddc84;font-size:14px">--- FTP 100 %</span></div>
+    <div id="weGraph" class="wograph" style="height:180px"></div><div id="weAxis" class="woaxis"></div></section>
+  <div class="routes-grid" style="grid-template-columns:minmax(0,1fr) 360px">
+    <section class="card">
+      <div class="wehead"><span></span><span>Blok</span><span>Trajanje (min)</span><span>Moč % FTP</span><span>Do % (rampa)</span><span>Kadenca</span><span>Ponovitve</span><span></span></div>
+      <div id="weRows" style="display:flex;flex-direction:column;gap:6px"></div>
+      <div class="row" style="flex-wrap:wrap;margin-top:6px"><span class="sub">Dodaj blok:</span><span id="wePal" class="row" style="flex-wrap:wrap;gap:8px"></span></div>
+      <div class="sub" style="font-size:13px">Pri ponovitvah: prva vrstica je delo, druga počitek. Prosta vožnja izklopi ERG in uporabi naklon poti.</div>
+    </section>
+    <aside class="card" id="weSum"></aside>
+  </div>
+</section>
+
 <!-- ===================== VOŽNJA ===================== -->
 <section id="ride" class="view hidden">
   <header class="rhdr">
@@ -133,12 +174,24 @@
       <span id="pTr" class="pill">Trenažer</span>
       <span id="pRider" class="pill"></span>
       <span class="pill">Jakost <b id="pStr" style="color:var(--acc);margin-left:4px"></b></span>
+      <span id="woCtl" class="row hidden" style="gap:8px"><span id="ergPill" class="pill ok">ERG</span>
+        <span class="row" style="gap:4px;background:#1a1f26;border-radius:12px;padding:4px"><button id="woMinus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Lažje za 5 %">−</button><span style="font-size:14px;padding:0 6px;white-space:nowrap">Težavnost <b id="woInt" style="color:var(--acc)">100 %</b></span><button id="woPlus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Težje za 5 %">+</button></span>
+        <button id="woMode" class="btn">Način naklona</button><button id="woSkip" class="btn">Preskoči interval</button></span>
       <button id="pause" class="btn">Pavza</button>
       <button id="end" class="btn" style="background:var(--red);border:0;color:#fff">Končaj</button>
     </div>
   </header>
   <div class="rgrid">
     <div class="top">
+      <div class="woT hidden" id="woT">
+        <div class="row between" style="font-size:15px;font-weight:600"><span id="woLab"></span><span id="woPct"></span></div>
+        <div class="row between" style="align-items:flex-end">
+          <div><div style="font-size:14px;font-weight:600">Cilj</div><div class="big" id="woTgt">–</div></div>
+          <div style="text-align:right"><div style="font-size:14px;font-weight:600">Še v intervalu</div><div class="big" id="woLeft">–</div></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px"><div class="wobar"><i id="woProg"></i></div>
+          <div class="row between" style="font-size:14px;gap:8px"><span id="woAct"></span><span id="woNext" style="text-align:right"></span></div></div>
+      </div>
       <div class="gradeT" id="gT">
         <div style="font-size:15px;font-weight:600">Naklon zdaj</div>
         <div class="big" id="gNow">0,0<small>%</small></div>
@@ -166,7 +219,8 @@
       </div>
     </div>
     <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Pogled od strani · naslednjih 200 m</span><span class="sub" style="font-size:13px" id="svNote"></span></div><canvas id="side" aria-label="Pogled od strani"></canvas></div>
-    <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
+    <div class="wide hidden" id="woCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Potek vadbe</span><span class="sub" style="font-size:13px" id="woNote"></span></div><canvas id="wog" aria-label="Potek vadbe"></canvas></div>
+    <div class="wide" id="profCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
       <div class="row"><span style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednji kilometer</span><div class="ahead" id="ahead" style="flex:1"></div></div>
     </div>
   </div>

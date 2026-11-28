@@ -35,7 +35,14 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - čas v conah, prevožene poti;
   - podrobnosti vsake vožnje (NP, IF, TSS …);
   - izvoz TCX za Strava.
-- **Testni način** brez naprav (moč z drsnikom).
+- **Vadbe v načinu ERG** (trenažer drži ciljno moč):
+  - 23 vgrajenih vadb: testi FTP (20 min, ramp), hujšanje, vzdržljivost, sweet spot, prag, VO2max (tudi 30/15 po Rønnestadu), šprint, regeneracija;
+  - moč v % FTP, zato vsaka vadba ustreza vsem kolesarjem;
+  - urejevalnik lastnih vadb in uvoz datotek Zwift (.zwo) ter ERG/MRC;
+  - med vadbo: težavnost ±5 %, preskok intervala, preklop na način naklona, izenačevanje moči z merilcem moči;
+  - vadba po izbrani poti ali po ravni krožni cesti;
+  - po testu program izračuna FTP in ga ponudi v posodobitev.
+- **Testni način** brez naprav (moč z drsnikom; pri vadbah sledi cilju).
 
 ## Kje so podatki
 
@@ -65,3 +72,4 @@ python3 src/build.py
 
 - [ ] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja)
 - [ ] Izvoz in uvoz podatkov (prenos na drug računalnik)
+- [ ] Načrt treninga po tednih

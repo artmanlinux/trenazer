@@ -169,3 +169,32 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .ctab{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0}
 .ctab div{background:var(--card2);border-radius:10px;padding:8px 10px}.ctab small{display:block;font-size:12px;color:var(--mute)}.ctab b{font:600 22px/1.1 var(--num)}.ctab em{font-style:normal;font-size:13px}
 #sumBest{flex-direction:column}
+
+/* workouts */
+.wolist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;overflow:auto}
+.woc{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:2px solid transparent;background:var(--card2);text-align:left}
+.woc.on{border-color:var(--acc);background:#1f262e}
+.woc .top{display:flex;justify-content:space-between;gap:8px}.woc .top b{font-size:15px}.woc .top span{font-size:12px;color:var(--mute);white-space:nowrap}
+.woc .meta{font-size:13px;color:var(--mute)}
+.wograph{position:relative;border-radius:10px;background:var(--bg);overflow:hidden}
+.wograph i{position:absolute;bottom:0;display:block}
+.wograph .ftp{position:absolute;left:0;right:0;border-top:1px dashed #3ddc84;opacity:.6}
+.wograph button{position:absolute;bottom:0;border:0;padding:0;cursor:pointer}
+.woaxis{position:relative;height:16px;font-size:12px;color:var(--dim)}.woaxis span{position:absolute;white-space:nowrap}
+.worow{display:grid;grid-template-columns:10px minmax(0,1fr) 80px 120px;gap:10px;align-items:center;font-size:14px;padding:5px 0;border-bottom:1px solid #232a33}
+.worow .r{text-align:right;white-space:nowrap}.worow .sw{width:10px;height:10px;border-radius:3px}
+.wehead,.werow{display:grid;grid-template-columns:62px minmax(0,1fr) 96px 96px 96px 96px 84px 44px;gap:8px;align-items:center}
+.wehead{padding:0 10px;font-size:13px;color:var(--dim)}
+.werow{padding:6px 10px;border-radius:10px;border:2px solid transparent;background:var(--card2)}
+.werow.on{border-color:var(--acc);background:#1f262e}
+.werow .inp{height:40px;padding:0 8px}.werow .inp input{font-size:15px}
+.werow .nm{display:flex;align-items:center;gap:8px;font-weight:600}
+.werow .mv{display:flex;gap:2px}.werow .mv button{width:28px;height:40px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--mute);padding:0}
+.palb{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:10px;border:1px dashed #3a4450;background:transparent;color:#c9d1d9;font-weight:500;font-size:14px}
+.woT{border-radius:18px;color:#15110a;padding:14px 18px;display:flex;flex-direction:column;justify-content:space-between;min-height:0;transition:background .4s}
+.woT .big{font:700 clamp(54px,9vh,104px)/.85 var(--num);letter-spacing:-1px}
+.wobar{height:10px;border-radius:5px;background:rgba(21,17,10,.2)}.wobar i{display:block;height:10px;border-radius:5px;background:#15110a;width:0}
+.rgrid.wo .top{grid-template-columns:minmax(320px,1.25fr) minmax(0,1.6fr) minmax(260px,0.9fr)}
+.toggle{width:46px;height:28px;border-radius:14px;border:0;background:#2c343e;position:relative;flex:none}
+.toggle::after{content:'';position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:10px;background:#9aa4ae;transition:left .15s}
+.toggle.on{background:var(--acc)}.toggle.on::after{left:22px;background:#15110a}
