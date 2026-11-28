@@ -17,8 +17,9 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
 - **Naprave prek Bluetootha:**
   - trenažer s standardom FTMS (preizkušeno za Elite Suito-T): naklon, moč, kadenca;
   - merilec moči (npr. Magene P505): moč, kadenca, razmerje levo/desno;
+  - merilec kadence (Bluetooth senzor hitrosti/kadence);
   - merilec srčnega utripa.
-- **Izbira vira** moči in kadence: merilec moči ali trenažer.
+- **Izbira vira** moči (merilec moči ali trenažer) in kadence (merilec kadence, merilec moči ali trenažer). Če izbrani vir ne pošilja podatkov, program samodejno uporabi drugega.
 - **Jakost naklona** (0–100 %): koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.
 - **Hitrost v programu** (60–120 %, za vsakega kolesarja posebej): popravek, če se hitrost zdi previsoka ali prenizka. Privzeto 85 %.
 - **Zaslon vožnje:**

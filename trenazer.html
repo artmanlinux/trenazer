@@ -174,6 +174,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .empty{color:var(--mute);font-size:14px;padding:12px 0}
 
 #rdChart svg{height:200px}#rdChart{margin-bottom:12px}
+.row.between:has(>.seg){flex-wrap:wrap;row-gap:6px}
 
 </style>
 </head>
@@ -221,10 +222,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <h2>Naprave</h2>
       <div class="dev"><span id="dTr" class="dot"></span><span class="grow"><b>Trenažer</b><small id="sTr">FTMS (Elite Suito-T) · naklon, moč, kadenca</small></span><button id="bTr" class="btn">Poveži</button></div>
       <div class="dev"><span id="dPm" class="dot"></span><span class="grow"><b>Merilec moči</b><small id="sPm">Magene P505 · moč, kadenca, L/D</small></span><button id="bPm" class="btn">Poveži</button></div>
+      <div class="dev"><span id="dCd" class="dot"></span><span class="grow"><b>Merilec kadence</b><small id="sCd">Senzor na ročici ali čevlju</small></span><button id="bCd" class="btn">Poveži</button></div>
       <div class="dev"><span id="dHr" class="dot"></span><span class="grow"><b>Srčni utrip</b><small id="sHr">Prsni pas ali ura</small></span><button id="bHr" class="btn">Poveži</button></div>
       <h2 style="margin-top:6px">Viri podatkov</h2>
       <div class="row between"><span>Vir moči</span><div class="seg" id="srcP"><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
-      <div class="row between"><span>Vir kadence</span><div class="seg" id="srcC"><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
+      <div class="row between"><span>Vir kadence</span><div class="seg" id="srcC"><button data-v="cd">Merilec kadence</button><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
       <div class="field" style="margin-top:6px;font-size:15px;color:#c9d1d9">
         <div class="row between"><span>Jakost naklona</span><b id="strV" style="color:var(--acc)">50 %</b></div>
         <input id="str" class="range" type="range" min="0" max="100" step="5" aria-label="Jakost naklona">
@@ -813,12 +815,13 @@ function renderDetail() {
 const BT = {
   tr: { connected: false, power: null, cad: null, speed: null, hr: null, tP: 0, tC: 0, cp: null, ctrl: false },
   pm: { connected: false, power: null, cad: null, bal: null, tP: 0, tC: 0, lastRev: null, lastT: null, tRev: 0 },
-  hr: { connected: false, bpm: null, t: 0 }
+  hr: { connected: false, bpm: null, t: 0 },
+  cd: { connected: false, cad: null, tC: 0, lastRev: null, lastT: null, tRev: 0 }
 };
 const hasBT = !!(navigator.bluetooth && navigator.bluetooth.requestDevice);
 if (!hasBT) { const w = $('btWarn'); w.classList.remove('hidden'); w.textContent = 'Ta brskalnik ne podpira Bluetootha. Odpri program v Chromu ali Edgu na računalniku (glej navodila).'; }
 function devUI(key, state, text) {
-  const map = { tr: ['dTr', 'sTr', 'bTr'], pm: ['dPm', 'sPm', 'bPm'], hr: ['dHr', 'sHr', 'bHr'] }[key];
+  const map = { tr: ['dTr', 'sTr', 'bTr'], pm: ['dPm', 'sPm', 'bPm'], hr: ['dHr', 'sHr', 'bHr'], cd: ['dCd', 'sCd', 'bCd'] }[key];
   $(map[0]).className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
   if (text) $(map[1]).textContent = text;
   const b = $(map[2]); b.textContent = state === 'on' ? 'Povezan' : state === 'wait' ? 'Povezujem …' : 'Poveži'; b.className = 'btn' + (state === 'on' ? ' ok' : '');
@@ -835,7 +838,8 @@ async function connect(key) {
   const cfg = {
     tr: { filters: [{ services: [0x1826] }], optionalServices: [0x1826, 0x1818, 0x180d] },
     pm: { filters: [{ services: [0x1818] }], optionalServices: [0x1818] },
-    hr: { filters: [{ services: [0x180d] }], optionalServices: [0x180d] }
+    hr: { filters: [{ services: [0x180d] }], optionalServices: [0x180d] },
+    cd: { filters: [{ services: [0x1816] }], optionalServices: [0x1816] }
   }[key];
   let dev;
   try { dev = await navigator.bluetooth.requestDevice(cfg); } catch (e) { if (e.name !== 'NotFoundError') toast('Povezava ni uspela: ' + e.message); return; }
@@ -864,6 +868,13 @@ async function setup(key, dev) {
     await c.startNotifications();
     BT.pm.connected = true;
     devUI('pm', 'on', (dev.name || 'Merilec moči') + ' · moč, kadenca, L/D');
+  } else if (key === 'cd') {
+    const s = await g.getPrimaryService(0x1816);
+    const c = await s.getCharacteristic(0x2a5b);
+    c.addEventListener('characteristicvaluechanged', (e) => parseCSC(e.target.value));
+    await c.startNotifications();
+    BT.cd.connected = true;
+    devUI('cd', 'on', (dev.name || 'Merilec kadence') + ' · kadenca');
   } else {
     const s = await g.getPrimaryService(0x180d);
     const c = await s.getCharacteristic(0x2a37);
@@ -914,6 +925,20 @@ function parseCPM(v) {
 $('bTr').addEventListener('click', () => { if (!BT.tr.connected) connect('tr'); });
 $('bPm').addEventListener('click', () => { if (!BT.pm.connected) connect('pm'); });
 $('bHr').addEventListener('click', () => { if (!BT.hr.connected) connect('hr'); });
+$('bCd').addEventListener('click', () => { if (!BT.cd.connected) connect('cd'); });
+function parseCSC(v) {
+  const f = v.getUint8(0); let o = 1; const now = performance.now();
+  if (f & 1) o += 6;
+  if (f & 2) {
+    const rev = v.getUint16(o, true), t = v.getUint16(o + 2, true);
+    if (BT.cd.lastRev != null) {
+      const dr = (rev - BT.cd.lastRev + 65536) % 65536, dt = ((t - BT.cd.lastT + 65536) % 65536) / 1024;
+      if (dr > 0 && dt > 0) { BT.cd.cad = Math.min(220, 60 * dr / dt); BT.cd.tC = now; BT.cd.tRev = now; }
+      else if (now - BT.cd.tRev > 2500) { BT.cd.cad = 0; BT.cd.tC = now; }
+    }
+    BT.cd.lastRev = rev; BT.cd.lastT = t;
+  }
+}
 
 let lastSent = null, lastSentT = 0;
 function sendGrade(g) {
@@ -936,11 +961,16 @@ function curPower() {
   if (S.set.srcP === 'pm') return pm ? BT.pm.power : tr ? BT.tr.power : (S.set.demo ? +$('demoP').value : 0);
   return tr ? BT.tr.power : pm ? BT.pm.power : (S.set.demo ? +$('demoP').value : 0);
 }
+function cadSource() {
+  const ok = { cd: BT.cd.connected && fresh(BT.cd.tC, 4000), pm: BT.pm.connected && fresh(BT.pm.tC, 4000), tr: BT.tr.connected && fresh(BT.tr.tC, 4000) };
+  for (const k of [S.set.srcC, 'cd', 'pm', 'tr']) if (ok[k]) return k;
+  return null;
+}
 function curCad() {
+  const k = cadSource();
+  if (k) return BT[k].cad;
   if (S.set.demo && !BT.pm.connected && !BT.tr.connected) return R.pAvg > 5 ? 85 : 0;
-  const pm = BT.pm.connected && fresh(BT.pm.tC, 4000), tr = BT.tr.connected && fresh(BT.tr.tC, 4000);
-  if (S.set.srcC === 'pm') return pm ? BT.pm.cad : tr ? BT.tr.cad : null;
-  return tr ? BT.tr.cad : pm ? BT.pm.cad : null;
+  return null;
 }
 function curHr() {
   if (BT.hr.connected && fresh(BT.hr.t, 5000)) return BT.hr.bpm;
@@ -1053,7 +1083,7 @@ function draw() {
   setText('mS', fmt(R.v * (R.k || 1) * 3.6));
   const c = curCad();
   setText('mC', c != null ? String(Math.round(c)) : '–');
-  setText('mCs', c == null ? 'Ni podatka' : 'Iz: ' + ((S.set.srcC === 'pm' && BT.pm.connected && fresh(BT.pm.tC, 4000)) ? 'merilca moči' : BT.tr.connected ? 'trenažerja' : 'testnega načina'));
+  setText('mCs', c == null ? 'Ni podatka' : 'Iz: ' + ({ cd: 'merilca kadence', pm: 'merilca moči', tr: 'trenažerja' }[cadSource()] || 'testnega načina'));
   setText('sT', hms3(R.time));
   setText('sD', fmt(R.x / 1000)); setText('sDt', '/ ' + fmt(b.length / 1000) + ' km');
   setText('sE', thou(R.ele || 0)); setText('sEu', 'm · ↑ ' + thou(R.climbed) + ' m');
