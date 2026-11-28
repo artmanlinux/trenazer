@@ -813,6 +813,11 @@ async function finish(complete) {
   $('sumS').textContent = r.name + (complete ? ' · cela pot' : ' · prevoženo ' + Math.round(R.x / R.b.length * 100) + ' % poti') + (R.time > 30 ? ' · shranjeno v arhiv' : ' · prekratko za arhiv');
   $('sumG').innerHTML = [['Čas', hms3(ride.time)], ['Razdalja', fmt(ride.dist / 1000) + ' km'], ['Vzpon', '↑ ' + thou(ride.climbed) + ' m'], ['Povp. moč', Math.round(ride.avgP) + ' W'], ['Norm. moč', Math.round(ride.np) + ' W'], ['TSS', Math.round(ride.tss)], ['Povp. utrip', ride.avgHr ? Math.round(ride.avgHr) : '–'], ['Povp. hitrost', fmt(ride.avgSpd * 3.6) + ' km/h'], ['Kalorije', thou(ride.kj) + ' kcal']].map((a) => `<div><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
   $('sumBest').innerHTML = !complete ? 'Najboljši čas se šteje samo za prevoženo celo pot.' : !prev ? 'Prvi čas na tej poti je zapisan.' : ride.time < prev.time ? 'Nov osebni rekord! Hitreje za <b>' + hms(prev.time - ride.time) + '</b>.' : 'Do osebnega rekorda (' + hms3(prev.time) + ') je manjkalo <b>' + hms(ride.time - prev.time) + '</b>.';
+  const eAfter = eftpAt(myRides(p.id), Date.now());
+  if (R.time > 30 && eAfter && eAfter.v - p.ftp >= Math.max(3, p.ftp * 0.02)) {
+    $('sumBest').innerHTML += `<div style="margin-top:8px">Ocena tvojega FTP je zrasla na <b>${eAfter.v} W</b> (zdaj ${p.ftp} W). <button class="btn primary" id="sumFtp" style="margin-left:8px">Posodobi FTP</button></div>`;
+    $('sumFtp').addEventListener('click', () => { setFtp(p, eAfter.v); $('sumFtp').replaceWith('✓ posodobljeno'); });
+  }
   $('sumTcx').disabled = R.rec.length < 2;
   $('sumDlg').showModal();
 }
@@ -838,6 +843,85 @@ ${tp}
   toast('TCX shranjen v Prenose. Na Stravi ga naloži in označi kot »Virtual Ride«.', 6000);
 }
 window.addEventListener('beforeunload', (e) => { if (R.on) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------------- power curve & FTP estimate ---------------- */
+const CDUR = [5, 15, 30, 60, 120, 180, 300, 480, 600, 900, 1200, 1800, 2700, 3600];
+const durLab = (t) => t < 60 ? t + ' s' : t < 3600 ? (t / 60) + ' min' : (t / 3600) + ' h';
+function curveOf(x) {
+  if (x._c) return x._c;
+  const c = {};
+  if (x.s && x.s.p && x.s.p.length) { for (const t of CDUR) { const v = bestAvg(x.s.p, t); if (v != null) c[t] = v; } }
+  else if (x.best) for (const k in x.best) c[k] = x.best[k];
+  Object.defineProperty(x, '_c', { value: c, enumerable: false, writable: true });
+  return c;
+}
+function bestCurve(rides) {
+  const c = {};
+  for (const x of rides) { const k = curveOf(x); for (const t in k) if (!c[t] || k[t] > c[t].v) c[t] = { v: k[t], x }; }
+  return c;
+}
+// eFTP: največja od treh ocen; vse so spodnje meje, ker vožnje niso nujno na polno
+function estimateFtp(rides) {
+  if (!rides.length) return null;
+  const c = bestCurve(rides), cand = [];
+  if (c[1200]) cand.push({ v: 0.95 * c[1200].v, how: '95 % najboljših 20 min', x: c[1200].x });
+  if (c[3600]) cand.push({ v: c[3600].v, how: 'najboljših 60 min', x: c[3600].x });
+  // model kritične moči (2 parametra): delo = CP · t + W'
+  const pts = [180, 300, 480, 600, 900, 1200].filter((t) => c[t]).map((t) => [t, c[t].v * t]);
+  if (pts.length >= 3) {
+    const n = pts.length, mx = pts.reduce((a, q) => a + q[0], 0) / n, my = pts.reduce((a, q) => a + q[1], 0) / n;
+    let sxy = 0, sxx = 0; for (const [t, w] of pts) { sxy += (t - mx) * (w - my); sxx += (t - mx) ** 2; }
+    const cp = sxy / sxx, wp = my - cp * mx;
+    if (cp > 50 && wp > 5000 && wp < 40000) cand.push({ v: 0.95 * cp, how: 'model kritične moči (CP ' + Math.round(cp) + ' W, W′ ' + fmt(wp / 1000) + ' kJ)', cp, wp });
+  }
+  if (!cand.length) return null;
+  const best = cand.reduce((a, q) => (q.v > a.v ? q : a));
+  return { v: Math.round(best.v), how: best.how, cand };
+}
+const W42 = 42 * 86400000;
+function eftpAt(all, t) { return estimateFtp(all.filter((x) => x.date <= t && x.date > t - W42)); }
+function renderFtp(p, all) {
+  const now = Date.now(), e = eftpAt(all, now), e6 = eftpAt(all, now - W42);
+  const box = $('aFtpBox');
+  if (!e) { box.innerHTML = '<div class="empty">Za oceno potrebujem vsaj eno vožnjo z 20 minutami ali več v zadnjih 6 tednih.</div>'; }
+  else {
+    const d = e.v - p.ftp, d6 = e6 ? e.v - e6.v : null;
+    // trend: ocena vsak teden za zadnjih 26 tednov
+    const pts = [];
+    for (let k = 25; k >= 0; k--) { const t = now - k * 7 * 86400000; const q = eftpAt(all, t); if (q) pts.push([t, q.v]); }
+    const setPts = all.slice().sort((a, b) => a.date - b.date).filter((x) => x.ftp && x.date > now - 26 * 7 * 86400000).map((x) => [x.date, x.ftp]);
+    setPts.push([now, p.ftp]);
+    const vals = pts.map((q) => q[1]).concat(setPts.map((q) => q[1]));
+    const lo = Math.min(...vals) - 10, hi = Math.max(...vals) + 10, t0 = now - 25 * 7 * 86400000;
+    const X = (t) => ((t - t0) / (now - t0) * 1000).toFixed(1), Y = (v) => (150 - (v - lo) / (hi - lo) * 140).toFixed(1);
+    let stepLine = ''; let prev = null;
+    for (const [t, v] of setPts) { if (t < t0) { prev = v; continue; } if (prev == null) prev = v; stepLine += `${stepLine ? '' : X(t0) + ',' + Y(prev) + ' '}${X(t)},${Y(prev)} ${X(t)},${Y(v)} `; prev = v; }
+    if (!stepLine) stepLine = `${X(t0)},${Y(p.ftp)} ${X(now)},${Y(p.ftp)}`;
+    const est = pts.map((q) => X(q[0]) + ',' + Y(q[1])).join(' ');
+    box.innerHTML = `<div class="formv"><div><small>Ocena FTP zdaj</small><b style="color:#3ddc84">${e.v} W</b></div><div><small>Nastavljen FTP</small><b>${p.ftp} W</b></div><div><small>V zadnjih 6 tednih</small><b style="color:${d6 == null ? 'inherit' : d6 >= 0 ? '#3ddc84' : '#ff8a8d'}">${d6 == null ? '–' : (d6 > 0 ? '+' : '') + d6 + ' W'}</b></div></div>
+      <div style="height:150px"><svg viewBox="0 0 1000 150" preserveAspectRatio="none" aria-label="Ocena FTP in nastavljen FTP v zadnjih 6 mesecih"><polyline fill="none" stroke="#9aa4ae" stroke-width="2" stroke-dasharray="6 5" vector-effect="non-scaling-stroke" points="${stepLine}"/>${pts.length > 1 ? `<polyline fill="none" stroke="#3ddc84" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${est}"/>` : ''}</svg></div>
+      <div class="row between sub" style="font-size:12px;margin-top:4px"><span>pred 6 meseci</span><span><span style="color:#3ddc84">—</span> ocena · <span>- -</span> nastavljen</span><span>danes</span></div>
+      <div class="note" style="flex-direction:column;gap:8px;margin-top:8px"><span>Ocena po metodi: <b>${esc(e.how)}</b>, ${fmt(e.v / p.kg, 2)} W/kg. ${d >= Math.max(3, p.ftp * 0.02) ? 'Tvoja zmogljivost je zrasla za <b>' + d + ' W</b>.' : d <= -Math.max(3, p.ftp * 0.02) ? 'Ocena je nižja od nastavljenega FTP. To je lahko zato, ker v zadnjem času nisi vozil na polno, zato FTP ne zmanjšuj samo na podlagi tega.' : 'Nastavljen FTP se ujema z oceno.'}</span>${d >= Math.max(3, p.ftp * 0.02) ? `<button class="btn primary" id="aFtpSet" style="align-self:flex-start">Nastavi FTP na ${e.v} W</button>` : ''}</div>`;
+    if ($('aFtpSet')) $('aFtpSet').addEventListener('click', () => setFtp(p, e.v));
+  }
+  // power curve: izbrano obdobje proti prejšnjemu enako dolgemu
+  const per = APER[S.aper][1] * 86400000, cur = all.filter((x) => x.date > now - per), prv = S.aper < 3 ? all.filter((x) => x.date <= now - per && x.date > now - 2 * per) : [];
+  const cc = bestCurve(cur), cp = bestCurve(prv);
+  const ds = CDUR.filter((t) => cc[t] || cp[t]);
+  if (!ds.length) { $('aPc').innerHTML = '<div class="empty">Ni voženj v tem obdobju.</div>'; $('aPcLeg').innerHTML = ''; return; }
+  const vmax = Math.max(...ds.map((t) => Math.max(cc[t] ? cc[t].v : 0, cp[t] ? cp[t].v : 0))) * 1.08;
+  const vmin = Math.min(p.ftp, ...ds.map((t) => Math.min(cc[t] ? cc[t].v : 1e9, cp[t] ? cp[t].v : 1e9))) * 0.8;
+  const lx = (t) => ((Math.log(t) - Math.log(5)) / (Math.log(3600) - Math.log(5)) * 1000).toFixed(1), ly = (v) => (170 - (v - vmin) / (vmax - vmin) * 162).toFixed(1);
+  const line = (c, col, dash) => { const q = CDUR.filter((t) => c[t]).map((t) => lx(t) + ',' + ly(c[t].v)).join(' '); return q ? `<polyline fill="none" stroke="${col}" stroke-width="2.5" ${dash ? 'stroke-dasharray="6 5"' : ''} vector-effect="non-scaling-stroke" points="${q}"/>` : ''; };
+  const ftpY = ly(p.ftp);
+  $('aPcLeg').innerHTML = `<i style="background:#ffc93c"></i>${APER[S.aper][0]}${prv.length ? ' <i style="background:#9aa4ae"></i>prejšnjih ' + APER[S.aper][0] : ''}`;
+  const tick = [5, 60, 300, 1200, 3600];
+  $('aPc').innerHTML = `<div style="height:170px"><svg viewBox="0 0 1000 170" preserveAspectRatio="none" aria-label="Krivulja moči"><line x1="0" x2="1000" y1="${ftpY}" y2="${ftpY}" stroke="#3ddc84" stroke-dasharray="3 5" opacity=".6" vector-effect="non-scaling-stroke"/>${line(cp, '#9aa4ae', true)}${line(cc, '#ffc93c')}</svg></div>
+    <div style="position:relative;height:16px;font-size:12px;color:#7d8792">${tick.map((t) => `<span style="position:absolute;white-space:nowrap;left:${lx(t) / 10}%;transform:translateX(${t === 5 ? '0' : t === 3600 ? '-100%' : '-50%'})">${durLab(t)}</span>`).join('')}</div>
+    <div class="ctab">${[60, 300, 1200, 3600].map((t) => { const a = cc[t] && Math.round(cc[t].v), b = cp[t] && Math.round(cp[t].v); return `<div><small>${durLab(t)}</small><b>${a || '–'}</b>${a && b ? ` <em style="color:${a >= b ? '#3ddc84' : '#ff8a8d'}">${a >= b ? '+' : ''}${a - b}</em>` : ''}</div>`; }).join('')}</div>
+    <div class="sub" style="font-size:12px">Zelena črtkana črta: tvoj FTP. Višja krivulja pomeni več moči skozi daljši čas.</div>`;
+}
+function setFtp(p, v) { p.ftp = v; saveProfiles(); renderProfiles(); renderArchive(); toast('FTP posodobljen na ' + v + ' W. Cone in TSS se odslej računajo s tem.'); }
 
 /* ---------------- archive ---------------- */
 const APER = [['7 dni', 7], ['30 dni', 30], ['1 leto', 365], ['Vse', 1e5]];
@@ -880,10 +964,8 @@ function renderArchive() {
     <div class="row between sub" style="font-size:12px;margin-top:4px"><span>pred 90 dnevi</span><span>Trenutno: ${formTxt}</span><span>danes</span></div>`;
   // PRs
   const prs = DUR.map(([w, l]) => { let bst = null; for (const x of rs) if (x.best && x.best[w] && (!bst || x.best[w] > bst.v)) bst = { v: x.best[w], x }; return { w, l, bst }; });
-  const b20 = prs.find((q) => q.w === 1200).bst, est = b20 ? Math.round(b20.v * 0.95) : null;
-  $('aPR').innerHTML = (rs.length ? prs.map((q) => `<div class="pr"><span class="sub">${q.l}</span><span>${q.bst ? '<b>' + q.bst.v + '</b> W' : '<span class="sub">–</span>'}</span><span class="r sub">${q.bst ? fmt(q.bst.v / (q.bst.x.kg || p.kg)) + ' W/kg' : ''}</span><span class="r sub">${q.bst ? dShort(q.bst.x.date) : ''}</span></div>`).join('') : '<div class="empty">Ni voženj v tem obdobju.</div>') +
-    (est ? `<div class="note" style="margin-top:10px;flex-direction:column;gap:8px"><span>Ocena FTP iz najboljših 20 min: <b>${est} W</b> (nastavljen: ${p.ftp} W).</span>${Math.abs(est - p.ftp) / p.ftp > 0.03 ? `<button class="btn" id="aFtp" style="align-self:flex-start">Nastavi FTP na ${est} W</button>` : ''}</div>` : '');
-  if ($('aFtp')) $('aFtp').addEventListener('click', () => { p.ftp = est; saveProfiles(); renderProfiles(); renderArchive(); toast('FTP posodobljen na ' + est + ' W.'); });
+  $('aPR').innerHTML = (rs.length ? prs.map((q) => `<div class="pr"><span class="sub">${q.l}</span><span>${q.bst ? '<b>' + q.bst.v + '</b> W' : '<span class="sub">–</span>'}</span><span class="r sub">${q.bst ? fmt(q.bst.v / (q.bst.x.kg || p.kg)) + ' W/kg' : ''}</span><span class="r sub">${q.bst ? dShort(q.bst.x.date) : ''}</span></div>`).join('') : '<div class="empty">Ni voženj v tem obdobju.</div>');
+  renderFtp(p, all);
   // zones
   const Z = S.azt === 'p' ? PZ : HZ, zk = S.azt === 'p' ? 'pz' : 'hz', zs = new Array(Z.length).fill(0);
   for (const x of rs) if (x[zk]) x[zk].forEach((v, i) => zs[i] += v);

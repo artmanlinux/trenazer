@@ -29,7 +29,9 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
 - **Arhiv vadbe** za vsakega kolesarja:
   - seštevki po obdobjih, grafi po tednih;
-  - forma (CTL/ATL/TSB) in rekordi moči (5 s – 60 min), ocena FTP;
+  - forma (CTL/ATL/TSB) in rekordi moči (5 s – 60 min);
+  - **razvoj FTP**: samodejna ocena iz zadnjih 6 tednov (95 % najboljših 20 min, najboljših 60 min ali model kritične moči), graf napredka in posodobitev FTP z enim klikom;
+  - **krivulja moči** za izbrano obdobje v primerjavi s prejšnjim;
   - čas v conah, prevožene poti;
   - podrobnosti vsake vožnje (NP, IF, TSS …);
   - izvoz TCX za Strava.
