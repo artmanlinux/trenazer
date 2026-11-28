@@ -20,6 +20,7 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - merilec srčnega utripa.
 - **Izbira vira** moči in kadence: merilec moči ali trenažer.
 - **Jakost naklona** (0–100 %): koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.
+- **Hitrost v programu** (60–120 %, za vsakega kolesarja posebej): popravek, če se hitrost zdi previsoka ali prenizka. Privzeto 85 %.
 - **Zaslon vožnje:**
   - naklon zdaj in naprej;
   - moč in utrip s conami (iz FTP in maks. utripa);
