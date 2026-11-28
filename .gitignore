@@ -1,0 +1,5 @@
+*.fit
+*.FIT
+*.gpx
+*.tcx
+__pycache__/

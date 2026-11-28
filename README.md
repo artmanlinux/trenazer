@@ -1,0 +1,63 @@
+# Trenažer – virtualne poti
+
+Program za vožnjo lastnih posnetih poti (s Hammerhead Karoo 2) na pametnem trenažerju. Trenažer se sproti prilagaja naklonu poti, hitrost pa se računa iz tvoje moči, teže in naklona.
+
+## Zagon
+
+1. Prenesi datoteko **`trenazer.html`** (gumb *Download raw file*).
+2. Odpri jo v **Chromu ali Edgu** na računalniku (dvoklik ali povleci v okno brskalnika).
+3. Izberi kolesarja, poveži naprave, naloži pot in začni.
+
+Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu ali Safariju, ne na iPhonu ali iPadu).
+
+## Kaj zna
+
+- **Več kolesarjev:** vsak ima svoje podatke (starost, teža, FTP, maks. utrip, teža kolesa) in svoj arhiv.
+- **Poti:** naloži FIT ali GPX datoteko. Poti so skupne za vse kolesarje, skupaj z najboljšimi časi.
+- **Naprave prek Bluetootha:**
+  - trenažer s standardom FTMS (preizkušeno za Elite Suito-T): naklon, moč, kadenca;
+  - merilec moči (npr. Magene P505): moč, kadenca, razmerje levo/desno;
+  - merilec srčnega utripa.
+- **Izbira vira** moči in kadence: merilec moči ali trenažer.
+- **Jakost naklona** (0–100 %): koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.
+- **Zaslon vožnje:**
+  - naklon zdaj in naprej;
+  - moč in utrip s conami (iz FTP in maks. utripa);
+  - hitrost, kadenca, čas, razdalja, višina, kalorije;
+  - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
+- **Arhiv vadbe** za vsakega kolesarja:
+  - seštevki po obdobjih, grafi po tednih;
+  - forma (CTL/ATL/TSB) in rekordi moči (5 s – 60 min), ocena FTP;
+  - čas v conah, prevožene poti;
+  - podrobnosti vsake vožnje (NP, IF, TSS …);
+  - izvoz TCX za Strava.
+- **Testni način** brez naprav (moč z drsnikom).
+
+## Kje so podatki
+
+Poti, kolesarji in arhiv se shranjujejo **samo v brskalniku na tvojem računalniku**, ne na GitHub. Če izbrišeš podatke brskalnika, se izbrišejo tudi ti.
+
+Datoteke voženj (`.fit`, `.gpx`, `.tcx`) so v `.gitignore`, da se po pomoti ne naložijo v repozitorij.
+
+## Za razvoj
+
+Izvorne datoteke so v mapi `src/`:
+
+| Datoteka | Vsebina |
+|---|---|
+| `fit.js` | branje FIT datotek |
+| `route.js` | obdelava poti (glajenje višine, naklon) in fizika hitrosti |
+| `app.js` | program: zasloni, Bluetooth, vožnja, arhiv |
+| `app.css` | izgled |
+| `body.html` | HTML zaslonov |
+
+`trenazer.html` sestaviš z ukazom:
+
+```
+python3 src/build.py
+```
+
+## Načrt
+
+- [ ] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja)
+- [ ] Izvoz in uvoz podatkov (prenos na drug računalnik)

@@ -1,0 +1,179 @@
+<!-- ===================== NAVIGACIJA ===================== -->
+<nav id="nav" class="nav hidden">
+  <button id="navWho" class="navwho"><span class="av s" id="navAv"></span><span><b id="navName"></b><small>Zamenjaj kolesarja</small></span></button>
+  <div class="tabs" role="tablist">
+    <button data-v="setup" role="tab">Nova vožnja</button>
+    <button data-v="routes" role="tab">Poti</button>
+    <button data-v="archive" role="tab">Arhiv vadbe</button>
+  </div>
+  <div id="btWarn" class="err hidden" style="margin-left:auto;font-size:13px;max-width:420px"></div>
+</nav>
+
+<!-- ===================== KDO VOZI ===================== -->
+<section id="who" class="view">
+  <div class="who-wrap">
+    <div style="text-align:center"><h1 style="font-size:52px">Kdo bo vozil danes?</h1><div class="sub" style="font-size:16px;margin-top:8px">Izberi se ali dodaj novega kolesarja</div></div>
+    <div id="whoList" class="who-list"></div>
+  </div>
+</section>
+
+<!-- ===================== PRED VOŽNJO ===================== -->
+<section id="setup" class="view">
+  <header><h1>Nova vožnja</h1><div class="sub">Poveži naprave in izberi pot</div></header>
+  <div class="setup-grid">
+    <section class="card">
+      <div class="row between"><h2 id="pTitle">Tvoji podatki</h2><span class="sub" style="font-size:13px">Shranjeno na tem računalniku</span></div>
+      <div id="pMini" class="mini4"></div>
+      <div class="fields">
+        <label class="field">Ime<span class="inp"><input id="fName" maxlength="20"></span></label>
+        <label class="field">Starost<span class="inp"><input id="fAge" type="number" min="5" max="99"><span>let</span></span></label>
+        <label class="field">Teža<span class="inp"><input id="fKg" type="number" min="20" max="200" step="0.1"><span>kg</span></span></label>
+        <label class="field">FTP<span class="inp"><input id="fFtp" type="number" min="50" max="600"><span>W</span></span></label>
+        <label class="field">Maks. utrip (neobvezno)<span class="inp"><input id="fHr" type="number" min="100" max="230" placeholder="iz starosti"><span>utr</span></span></label>
+        <label class="field">Teža kolesa<span class="inp"><input id="fBike" type="number" min="3" max="40" step="0.1"><span>kg</span></span></label>
+      </div>
+      <div class="note"><span id="pNote"></span></div>
+      <div class="row"><button id="pDel" class="btn danger">Izbriši kolesarja</button></div>
+    </section>
+
+    <section class="card">
+      <h2>Naprave</h2>
+      <div class="dev"><span id="dTr" class="dot"></span><span class="grow"><b>Trenažer</b><small id="sTr">FTMS (Elite Suito-T) · naklon, moč, kadenca</small></span><button id="bTr" class="btn">Poveži</button></div>
+      <div class="dev"><span id="dPm" class="dot"></span><span class="grow"><b>Merilec moči</b><small id="sPm">Magene P505 · moč, kadenca, L/D</small></span><button id="bPm" class="btn">Poveži</button></div>
+      <div class="dev"><span id="dHr" class="dot"></span><span class="grow"><b>Srčni utrip</b><small id="sHr">Prsni pas ali ura</small></span><button id="bHr" class="btn">Poveži</button></div>
+      <h2 style="margin-top:6px">Viri podatkov</h2>
+      <div class="row between"><span>Vir moči</span><div class="seg" id="srcP"><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
+      <div class="row between"><span>Vir kadence</span><div class="seg" id="srcC"><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
+      <div class="field" style="margin-top:6px;font-size:15px;color:#c9d1d9">
+        <div class="row between"><span>Jakost naklona</span><b id="strV" style="color:var(--acc)">50 %</b></div>
+        <input id="str" class="range" type="range" min="0" max="100" step="5" aria-label="Jakost naklona">
+        <span class="sub" style="font-size:13px">Koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.</span>
+      </div>
+      <label class="row" style="font-size:15px;color:#c9d1d9;margin-top:auto"><input id="demo" type="checkbox" style="width:20px;height:20px;accent-color:var(--acc)"> Testni način brez naprav (moč nastaviš z drsnikom)</label>
+    </section>
+
+    <section class="card">
+      <div class="row between"><h2>Pot</h2><button id="toRoutes" class="btn">Shranjene poti (<span id="nRoutes">0</span>)</button></div>
+      <div id="rSel" class="rsel"></div>
+      <label id="drop" class="drop">Naloži pot: povleci sem ali <u>izberi datoteko</u> (FIT ali GPX)<input id="file" type="file" accept=".fit,.gpx" multiple class="hidden"></label>
+      <div id="loadErr" class="err"></div>
+      <div style="margin-top:auto" class="field"><button id="start" class="btn primary big">Začni vožnjo</button><span id="startNote" class="sub" style="font-size:13px;text-align:center"></span></div>
+    </section>
+  </div>
+</section>
+
+<!-- ===================== SHRANJENE POTI ===================== -->
+<section id="routes" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap">
+    <div><h1>Poti</h1><div class="sub">Skupne za vso družino · najboljši časi vseh kolesarjev</div></div>
+    <div class="row"><label class="inp" style="width:280px"><input id="q" placeholder="Išči pot …" aria-label="Išči pot"></label>
+    <label class="btn primary" style="display:flex;align-items:center">+ Naloži novo pot<input id="file2" type="file" accept=".fit,.gpx" multiple class="hidden"></label></div>
+  </header>
+  <div class="routes-grid">
+    <section class="card" style="min-height:0">
+      <div class="row between" style="flex-wrap:wrap"><div class="chips" id="filt"></div><span class="sub" id="rCount"></span></div>
+      <div class="rhead"><span></span><span>Ime poti</span><span class="r">Dolžina</span><span class="r">Vzpon</span><span class="r">Najbolj strmo</span><span class="r">Najboljši čas</span><span class="r">Zadnjič</span></div>
+      <div id="rList" class="rlist"></div>
+    </section>
+    <aside class="card" id="rDet"></aside>
+  </div>
+</section>
+
+
+<!-- ===================== ARHIV VADBE ===================== -->
+<section id="archive" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap">
+    <div><h1 id="aTitle">Arhiv vadbe</h1><div class="sub" id="aSub"></div></div>
+    <div class="chips" id="aPer"></div>
+  </header>
+  <div id="aTiles" class="tiles6"></div>
+  <div class="agrid2">
+    <section class="card"><div class="row between"><h2>Po tednih</h2><div class="seg" id="aWk"><button data-v="h" class="on">Ure</button><button data-v="km">km</button><button data-v="tss">TSS</button></div></div><div id="aWeeks" class="chartbox"></div></section>
+    <section class="card"><div class="row between"><h2>Forma</h2><span class="sub" style="font-size:13px">zadnjih 90 dni</span></div><div id="aForm"></div></section>
+  </div>
+  <div class="agrid3">
+    <section class="card"><h2>Rekordi moči</h2><div id="aPR"></div></section>
+    <section class="card"><div class="row between"><h2>Čas v conah</h2><div class="seg" id="aZt"><button data-v="p" class="on">Moč</button><button data-v="h">Utrip</button></div></div><div id="aZones"></div></section>
+    <section class="card"><h2>Prevožene poti</h2><div id="aRoutes"></div></section>
+  </div>
+  <section class="card"><div class="row between"><h2>Vse vožnje</h2><span class="sub" id="aCount" style="font-size:13px"></span></div>
+    <div class="scroll"><table class="tbl" id="aTable"></table></div>
+  </section>
+</section>
+
+<dialog id="rideDlg" class="wide-dlg">
+  <div class="row between" style="align-items:flex-start"><div><h1 id="rdT"></h1><div class="sub" id="rdS"></div></div><button id="rdX" class="btn" aria-label="Zapri">✕</button></div>
+  <div id="rdStats" class="sum8"></div>
+  <div class="row between" style="margin-top:6px"><h2 style="font-size:16px">Potek vožnje</h2><span class="legend"><i style="background:#ffc93c"></i>Moč <i style="background:#ff5b4d"></i>Utrip <i style="background:#3a4450"></i>Višina</span></div>
+  <div id="rdChart" style="height:220px"></div>
+  <div class="agrid3" style="margin-top:12px">
+    <div><h2 style="font-size:16px;margin-bottom:8px">Cone moči</h2><div id="rdPz"></div></div>
+    <div><h2 style="font-size:16px;margin-bottom:8px">Cone utripa</h2><div id="rdHz"></div></div>
+    <div><h2 style="font-size:16px;margin-bottom:8px">Najboljše moči v vožnji</h2><div id="rdBest"></div></div>
+  </div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end;flex-wrap:wrap">
+    <button id="rdDel" class="btn danger">Izbriši vožnjo</button>
+    <button id="rdTcx" class="btn">Izvozi TCX (za Strava)</button>
+    <button id="rdClose" class="btn primary">Zapri</button>
+  </div>
+</dialog>
+
+<!-- ===================== VOŽNJA ===================== -->
+<section id="ride" class="view hidden">
+  <header class="rhdr">
+    <div><div class="ttl" id="rName"></div><div class="sub" id="rMeta"></div></div>
+    <div class="row" style="flex-wrap:wrap">
+      <div id="demoBox" class="demo hidden"><span>Moč</span><input id="demoP" type="range" min="0" max="600" step="5" value="200" aria-label="Testna moč"><b id="demoV">200 W</b></div>
+      <span id="pTr" class="pill">Trenažer</span>
+      <span id="pRider" class="pill"></span>
+      <span class="pill">Jakost <b id="pStr" style="color:var(--acc);margin-left:4px"></b></span>
+      <button id="pause" class="btn">Pavza</button>
+      <button id="end" class="btn" style="background:var(--red);border:0;color:#fff">Končaj</button>
+    </div>
+  </header>
+  <div class="rgrid">
+    <div class="top">
+      <div class="gradeT" id="gT">
+        <div style="font-size:15px;font-weight:600">Naklon zdaj</div>
+        <div class="big" id="gNow">0,0<small>%</small></div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div class="kv"><span>Na trenažer pošiljam</span><b id="gSent">–</b></div>
+          <div class="kv"><span id="gNextL">Naslednjih 500 m</span><b id="gNext">–</b></div>
+        </div>
+      </div>
+      <div class="mets">
+        <div class="met"><div class="lbl"><span>Moč</span><span id="pzN"></span></div><div><span class="v" id="mP">–</span><span class="u">W</span></div><div><div class="zbar" id="pzB"></div><div class="s" id="mPs"></div></div></div>
+        <div class="met"><div class="lbl"><span>Srčni utrip</span><span id="hzN"></span></div><div><span class="v" id="mH">–</span><span class="u">utr/min</span></div><div><div class="zbar" id="hzB"></div><div class="s" id="mHs"></div></div></div>
+        <div class="met"><div class="lbl"><span>Hitrost</span></div><div><span class="v" id="mS">0,0</span><span class="u">km/h</span></div><div class="s" id="mSs">Izračunano iz moči, teže in naklona</div></div>
+        <div class="met"><div class="lbl"><span>Kadenca</span></div><div><span class="v" id="mC">–</span><span class="u">obr/min</span></div><div class="s" id="mCs"></div></div>
+      </div>
+      <div class="pcard">
+        <div class="row between" style="font-size:14px"><span style="color:var(--mute);font-weight:500">Pot</span><span style="color:var(--dim)" id="pPct"></span></div>
+        <div class="in"><canvas id="map" aria-label="Obris poti"></canvas>
+          <div class="pst">
+            <div><small>Čas</small><b id="sT">0:00:00</b></div>
+            <div><small>Razdalja</small><b id="sD">0,0</b> <em id="sDt"></em></div>
+            <div><small>Višina</small><b id="sE">0</b> <em id="sEu"></em></div>
+            <div><small>Kalorije</small><b id="sK">0</b> <em>kcal</em></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Pogled od strani · naslednjih 200 m</span><span class="sub" style="font-size:13px" id="svNote"></span></div><canvas id="side" aria-label="Pogled od strani"></canvas></div>
+    <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
+      <div class="row"><span style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednji kilometer</span><div class="ahead" id="ahead" style="flex:1"></div></div>
+    </div>
+  </div>
+</section>
+
+<dialog id="sumDlg">
+  <h1 id="sumT">Vožnja končana</h1>
+  <div class="sub" id="sumS"></div>
+  <div class="sum" id="sumG"></div>
+  <div id="sumBest" class="note"></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end;flex-wrap:wrap">
+    <button id="sumTcx" class="btn">Izvozi TCX (za Strava)</button>
+    <button id="sumClose" class="btn primary">Končaj</button>
+  </div>
+</dialog>
+<div id="toast" class="toast hidden"></div>
