@@ -424,7 +424,7 @@ $('start').addEventListener('click', () => {
   lastSent = null;
   if (BT.tr.ctrl) cpWrite([0x07]);
   try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
-  R.last = performance.now(); R.camE = null; R.ang = null;
+  R.last = performance.now(); R.camLo = null; R.ang = null;
   clearInterval(R.iv); R.iv = setInterval(tick, 100);
   resizeCanvases(); requestAnimationFrame(draw);
 });
@@ -562,16 +562,17 @@ function drawSide() {
   const pts = [];
   let lo = Infinity, hi = -Infinity;
   for (let m = 0; m <= span + 2; m += 2) { const d = Math.max(0, Math.min(b.length, x0 + m)); const e = routeAt(b, d).ele; pts.push([m, e]); lo = Math.min(lo, e); hi = Math.max(hi, e); }
-  const room = H - 80; let sy = sxm;
-  if ((hi - lo) * sy > room) sy = room / (hi - lo);
-  const exag = sy / sxm;
-  setText('svNote', exag < 0.98 ? 'Višina stisnjena ×' + fmt(1 / exag, 1) + ' da je vse vidno' : 'Naklon v pravem razmerju');
-  // camera: follow rider elevation smoothly
+  const band = 40, A = H - band, sc0 = Math.min(1.3, Math.max(0.8, H / 190)), riderH = 98 * sc0;
   const eHere = routeAt(b, xd).ele;
-  const target = (hi + lo) / 2;
-  R.camE = (R.camE == null || Math.abs(target - R.camE) * sy > H * 0.25) ? target : R.camE + (target - R.camE) * 0.06;
-  const cy = H / 2 + 18;
-  const Y = (e) => cy - (e - R.camE) * sy;
+  let sy = Math.min(sxm, (A - 20) / Math.max(0.1, hi - lo));
+  if (eHere - lo > 0.1) sy = Math.min(sy, (A - riderH) / (eHere - lo));
+  sy = Math.max(sy, 0.05);
+  // smooth camera (snap on big jumps)
+  if (R.camLo == null || Math.abs(lo - R.camLo) * sy > H * 0.25) { R.camLo = lo; R.camSy = sy; }
+  else { R.camLo += (lo - R.camLo) * 0.08; R.camSy += (sy - R.camSy) * 0.08; }
+  const exag = R.camSy / sxm;
+  setText('svNote', exag < 0.95 ? 'Višina stisnjena ×' + fmt(1 / exag, 1) + ' da je vse vidno' : 'Naklon v pravem razmerju');
+  const Y = (e) => A - (e - R.camLo) * R.camSy;
   const GX = (m) => m * sxm;
   // sky
   const sk = x.createLinearGradient(0, 0, 0, H);
@@ -593,7 +594,7 @@ function drawSide() {
   x.beginPath(); x.moveTo(0, H);
   for (const [m, e] of pts) x.lineTo(GX(m), Y(e) + 4);
   x.lineTo(W, H); x.closePath();
-  const gg = x.createLinearGradient(0, cy - 40, 0, H); gg.addColorStop(0, '#22302a'); gg.addColorStop(1, '#171d1b');
+  const gg = x.createLinearGradient(0, A - 80, 0, H); gg.addColorStop(0, '#22302a'); gg.addColorStop(1, '#171d1b');
   x.fillStyle = gg; x.fill();
   // roadside trees and poles (world-anchored)
   const ix0 = Math.floor(x0 / 9), ix1 = Math.ceil((x0 + span) / 9);
@@ -639,13 +640,14 @@ function drawSide() {
     if (a >= b.length) break;
     const zz = Math.min(z, b.length), ea = routeAt(b, a).ele, ez = routeAt(b, zz).ele;
     const gx = GX(back + k * 50 + 25), g2 = (ez - ea) / Math.max(1, zz - a);
+    // grade label below road level, in the ground band
     x.font = '700 24px "Barlow Condensed", "Arial Narrow", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    const ly = Math.max(26, Math.min(Y(ea), Y(ez)) - 52);
-    x.fillStyle = 'rgba(13,16,20,.55)'; const tw = x.measureText(fmt(g2 * 100, 0) + ' %').width + 14; x.fillRect(gx - tw / 2, ly - 22, tw, 28);
-    x.fillStyle = gradeColor(g2); x.fillText(fmt(g2 * 100, 0) + ' %', gx, ly);
+    const ly = H - 9, txt = fmt(g2 * 100, 0) + ' %', tw = x.measureText(txt).width + 16;
+    x.fillStyle = 'rgba(13,16,20,.7)'; x.beginPath(); x.roundRect ? x.roundRect(gx - tw / 2, ly - 23, tw, 29, 7) : x.rect(gx - tw / 2, ly - 23, tw, 29); x.fill();
+    x.fillStyle = gradeColor(g2); x.fillText(txt, gx, ly);
     const mx = GX(back + (k + 1) * 50);
-    x.strokeStyle = 'rgba(125,135,146,.35)'; x.lineWidth = 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(mx, Y(ez) + 10); x.lineTo(mx, H - 18); x.stroke(); x.setLineDash([]);
-    x.fillStyle = '#9aa4ae'; x.font = '13px Inter, sans-serif'; x.textAlign = 'left'; x.fillText((k + 1) * 50 + ' m', mx + 5, H - 6);
+    x.strokeStyle = 'rgba(125,135,146,.35)'; x.lineWidth = 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(mx, Y(ez) + 10); x.lineTo(mx, H - 22); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#9aa4ae'; x.font = '12px Inter, sans-serif'; x.textAlign = mx > W - 28 ? 'right' : 'center'; x.fillText((k + 1) * 50 + ' m', mx > W - 28 ? W - 2 : mx, H - 6);
   }
   // finish banner
   const fm = b.length - x0;
@@ -658,8 +660,7 @@ function drawSide() {
   const gNow = routeAt(b, xd).grade;
   const tAng = Math.atan(gNow * exag);
   R.ang = R.ang == null ? tAng : R.ang + (tAng - R.ang) * 0.12;
-  const sc = Math.min(1.3, Math.max(0.8, H / 190));
-  drawRider(x, GX(back), Y(eHere), R.ang, R.crank, sc, xd, gNow);
+  drawRider(x, GX(back), Y(eHere), R.ang, R.crank, sc0, xd, gNow);
 }
 function drawRider(x, px, py, ang, crank, s, dist, grade) {
   const col = (R.p && R.p.color) || '#ffc93c';
