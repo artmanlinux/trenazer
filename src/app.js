@@ -616,7 +616,8 @@ function draw() {
   setText('mCs', c == null ? 'Ni podatka' : 'Iz: ' + ({ cd: 'merilca kadence', pm: 'merilca moči', tr: 'trenažerja' }[cadSource()] || 'testnega načina'));
   setText('sT', hms3(R.time));
   setText('sD', fmt((R.wo ? R.dist : R.x) / 1000)); setText('sDt', R.wo ? 'km' : '/ ' + fmt(b.length / 1000) + ' km');
-  setText('sE', thou(R.ele || 0)); setText('sEu', R.wo ? 'm · ↑ ' + thou(R.climbed) + ' m' : 'm · ↑ ' + thou(R.climbed) + ' · še ' + thou(ascFrom(b, R.x)) + ' m');
+  if (R.wo) { setText('sEl', 'Vzpon'); setText('sE', thou(R.climbed)); setText('sEu', 'm · višina ' + thou(R.ele || 0) + ' m'); }
+  else { const rem = ascFrom(b, R.x), tot = R.climbed + rem; setText('sEl', 'Vzpon · še ' + thou(rem) + ' m'); setText('sE', thou(R.climbed)); setText('sEu', '/ ' + thou(tot) + ' m'); }
   setText('sK', thou(R.kj));
   const vAvg = R.time > 30 ? R.x / R.time : R.v * (R.k || 1);
   setText('pPct', R.wo ? Math.round(R.wt / R.wo.total * 100) + ' % vadbe · še ' + hms(R.wo.total - R.wt) : Math.round(R.x / b.length * 100) + ' %' + (vAvg > 0.5 ? ' · še ≈ ' + hms(Math.round((b.length - R.x) / vAvg)) : ''));
