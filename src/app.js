@@ -116,9 +116,9 @@ $('whoList').addEventListener('click', (e) => {
   if (b.id === 'pAdd') {
     const id = 'p' + Date.now();
     S.profiles.push({ id, name: 'Kolesar ' + (S.profiles.length + 1), age: 35, kg: 70, ftp: 200, hr: null, bike: 8.5, spd: 85, color: COLORS[S.profiles.length % COLORS.length] });
-    S.who = id; saveProfiles(); renderAll(); showView('setup'); $('fName').focus(); $('fName').select(); toast('Nov kolesar: vpiši ime, starost, težo in FTP.'); return;
+    S.who = id; saveProfiles(); renderAll(); showView('settings'); $('fName').focus(); $('fName').select(); toast('Nov kolesar: vpiši ime, starost, težo in FTP.'); return;
   }
-  S.who = b.dataset.id; saveProfiles(); renderAll(); showView('setup');
+  S.who = b.dataset.id; saveProfiles(); renderAll(); showView('train');
 });
 $('navWho').addEventListener('click', () => { renderWho(); showView('who'); });
 const num = (v, lo, hi, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
@@ -162,7 +162,7 @@ segNum('smSeg', 'smooth', () => { built.clear(); renderRouteSel(); renderRoutes(
 $('str').value = S.set.strength; $('strV').textContent = S.set.strength + ' %';
 $('str').addEventListener('input', () => { S.set.strength = +$('str').value; $('strV').textContent = S.set.strength + ' %'; saveSet(); });
 $('demo').checked = S.set.demo;
-$('demo').addEventListener('change', () => { S.set.demo = $('demo').checked; saveSet(); updateStart(); });
+$('demo').addEventListener('change', () => { S.set.demo = $('demo').checked; saveSet(); updateStart(); renderTrDev(); renderWorkouts(); });
 
 function profilePath(r, W, H) {
   const n = r.n, k = Math.max(1, Math.floor(n / 300));
@@ -173,7 +173,6 @@ function profilePath(r, W, H) {
 }
 function renderRouteSel() {
   const r = routeById(S.set.routeId);
-  $('nRoutes').textContent = S.routes.length;
   if (!r) { $('rSel').innerHTML = '<div class="sub">Še ni izbrane poti. Naloži FIT ali GPX datoteko s Karooja.</div>'; updateStart(); return; }
   const b = getBuilt(r, S.set.rev), best = bestFor(r.id, prof().id), maxKm = Math.max(0, Math.floor((b.length - 200) / 100) / 10);
   if (S.set.startKm > maxKm) S.set.startKm = 0;
@@ -235,7 +234,7 @@ async function loadFiles(files) {
     } catch (e) { $('loadErr').textContent = f.name + ': ' + e.message; }
   }
   if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name); }
-  renderRouteSel(); renderRoutes();
+  renderRouteSel(); renderRoutes(); renderTrainList();
 }
 $('file').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
 $('file2').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
@@ -247,21 +246,39 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
-  for (const id of ['who', 'setup', 'routes', 'workouts', 'weditor', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
+  for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
   $('nav').classList.toggle('hidden', v === 'who' || v === 'ride');
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   window.scrollTo(0, 0);
 }
-function renderAll() { renderProfiles(); renderResume(); renderRouteSel(); renderRoutes(); renderArchive(); renderWorkouts(); }
+function renderAll() { renderProfiles(); renderResume(); renderRouteSel(); renderTrainList(); renderTrDev(); renderRoutes(); renderArchive(); renderWorkouts(); renderLibWorkouts(); setTrMode(S.trMode); setLibTab(S.libTab); }
 document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.v === 'routes') { S.rsel = S.rsel || S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); }
+  if (b.dataset.v === 'library') { S.rsel = S.rsel || S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); renderLibWorkouts(); }
   if (b.dataset.v === 'archive') renderArchive();
-  if (b.dataset.v === 'workouts') renderWorkouts();
-  if (b.dataset.v === 'setup') { renderProfiles(); renderResume(); renderRouteSel(); }
+  if (b.dataset.v === 'train') { renderProfiles(); renderResume(); renderRouteSel(); renderTrainList(); renderTrDev(); renderWorkouts(); }
+  if (b.dataset.v === 'settings') renderProfiles();
   showView(b.dataset.v);
 });
-$('toRoutes').addEventListener('click', () => { S.rsel = S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); showView('routes'); });
+/* vadba: izbira poti ali vadbe */
+S.trMode = LS.get('trMode', 'route'); S.libTab = 'routes';
+function setTrMode(m) { S.trMode = m; LS.set('trMode', m); $('trRoute').classList.toggle('hidden', m !== 'route'); $('trWo').classList.toggle('hidden', m !== 'wo'); $('trMode').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === m)); }
+$('trMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setTrMode(b.dataset.v); if (b.dataset.v === 'wo') renderWorkouts(); });
+function setLibTab(t) { S.libTab = t; $('libRoutes').classList.toggle('hidden', t !== 'routes'); $('libWos').classList.toggle('hidden', t !== 'workouts'); $('libTab').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === t)); }
+$('libTab').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; setLibTab(b.dataset.v); if (b.dataset.v === 'workouts') renderLibWorkouts(); else renderRoutes(); });
+$('tq').addEventListener('input', () => renderTrainList());
+function renderTrainList() {
+  const q = $('tq').value.trim().toLowerCase(), p = prof();
+  const list = S.routes.filter((r) => !q || r.name.toLowerCase().includes(q)).sort((a, b) => (b.fav - a.fav) || ((lastRide(b.id) || b.created) - (lastRide(a.id) || a.created)));
+  $('trList').innerHTML = list.length ? list.map((r) => { const b = getBuilt(r), best = bestFor(r.id, p.id); return `<button class="woc${r.id === S.set.routeId ? ' on' : ''}" data-id="${esc(r.id)}"><span class="top"><b>${r.fav ? '<span style="color:var(--acc)">★</span> ' : ''}${esc(r.name)}</b><span>${ago(lastRide(r.id))}</span></span><svg viewBox="0 0 400 38" preserveAspectRatio="none" style="width:100%;height:38px;display:block;border-radius:6px;background:var(--bg)" aria-hidden="true"><path d="${profilePath(b, 400, 38)}" fill="#ffc93c" opacity=".85"/></svg><span class="meta">${fmt(b.length / 1000)} km · ↑ ${thou(b.ascent)} m · do ${fmt(b.maxGrade * 100, 0)} %${best ? ' · najboljši ' + hms3(best.time) : ''}</span></button>`; }).join('') : '<div class="empty">Ni poti. Naloži FIT ali GPX datoteko s Karooja spodaj ali v Knjižnici.</div>';
+}
+$('trList').addEventListener('click', (e) => { const b = e.target.closest('.woc'); if (!b) return; S.set.routeId = b.dataset.id; S.set.startKm = 0; saveSet(); renderTrainList(); renderRouteSel(); });
+function renderTrDev() {
+  const items = [['Trenažer', BT.tr.connected], ['Merilec moči', BT.pm.connected], ['Kadenca', BT.cd.connected], ['Utrip', BT.hr.connected]];
+  $('trDev').innerHTML = (S.set.demo ? '<span class="pill">Testni način</span>' : '') + items.map(([n, on]) => `<span class="row" style="gap:6px;font-size:13px;color:${on ? '#7ee2a0' : '#9aa4ae'}"><span class="dot${on ? ' on' : ''}"></span>${n}</span>`).join('') + '<a href="#" id="toSet" style="font-size:13px;margin-left:auto">Naprave →</a>';
+  $('toSet').addEventListener('click', (e) => { e.preventDefault(); renderProfiles(); showView('settings'); });
+}
+$('pAdd2').addEventListener('click', () => { const id = 'p' + Date.now(); S.profiles.push({ id, name: 'Kolesar ' + (S.profiles.length + 1), age: 35, kg: 70, ftp: 200, hr: null, bike: 8.5, spd: 85, color: COLORS[S.profiles.length % COLORS.length] }); S.who = id; saveProfiles(); renderAll(); $('fName').focus(); $('fName').select(); toast('Nov kolesar: vpiši ime, starost, težo in FTP.'); });
 $('q').addEventListener('input', () => renderRoutes());
 function renderRoutes() {
   $('filt').innerHTML = FILT.map((f, i) => `<button class="chip${i === S.rfilter ? ' on' : ''}" data-i="${i}">${f}</button>`).join('');
@@ -295,7 +312,7 @@ function renderDetail() {
     <div class="row" style="margin-top:auto"><button id="rDelB" class="btn danger">Izbriši pot</button></div>
     <button id="rUse" class="btn primary big">Izberi to pot</button>`;
   $('rnm').addEventListener('change', async () => { r.name = $('rnm').value.trim() || r.name; await dbPut('routes', r); renderRoutes(); renderRouteSel(); });
-  $('rUse').addEventListener('click', () => { S.set.routeId = r.id; S.set.startKm = 0; saveSet(); renderRouteSel(); showView('setup'); });
+  $('rUse').addEventListener('click', () => { S.set.routeId = r.id; S.set.startKm = 0; saveSet(); renderRouteSel(); renderTrainList(); setTrMode('route'); showView('train'); });
   $('rDelB').addEventListener('click', async () => {
     const btn = $('rDelB');
     if (!btn.dataset.armed) { btn.dataset.armed = 1; btn.textContent = 'Res izbriši? Klikni še enkrat'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = 'Izbriši pot'; } }, 3000); return; }
@@ -319,7 +336,7 @@ function devUI(key, state, text) {
   $(map[0]).className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
   if (text) $(map[1]).textContent = text;
   const b = $(map[2]); b.textContent = state === 'on' ? 'Povezan' : state === 'wait' ? 'Povezujem …' : 'Poveži'; b.className = 'btn' + (state === 'on' ? ' ok' : '');
-  updateStart(); rideTrPill();
+  updateStart(); rideTrPill(); if (typeof renderTrDev === 'function') renderTrDev();
 }
 let writeQ = Promise.resolve();
 function cpWrite(bytes) {
@@ -974,13 +991,11 @@ function renderWorkouts() {
     <div class="sub" style="font-weight:500">Intervali za ${esc(p.name)} · FTP ${p.ftp} W</div>
     <div style="max-height:260px;overflow:auto">${rows}</div>
     <div class="dev" style="flex-wrap:wrap"><span class="grow"><b>Vozi po poti</b><small>Pot je za pogled, trenažer drži moč</small></span>${S.routes.length ? `<select id="woRt" class="inp" style="max-width:200px;color:var(--ink)">${routes}</select>` : '<span class="sub">ni poti</span>'}<button id="woRtT" class="toggle${S.woRoute && S.routes.length ? ' on' : ''}" aria-label="Vozi po poti" aria-pressed="${S.woRoute}"></button></div>
-    <div class="row" style="flex-wrap:wrap">${w.mine ? '<button id="woEdit" class="btn">Uredi</button><button id="woDel" class="btn danger">Izbriši</button>' : '<button id="woEdit" class="btn">Uredi kopijo</button>'}<button id="woDup" class="btn">Podvoji</button></div>
+    <a href="#" id="woToLib" style="font-size:14px">Uredi ali podvoji v Knjižnici →</a>
     <button id="woGo" class="btn primary big"${ready ? '' : ' disabled'}>Začni vadbo · ERG</button>${ready ? '' : '<span class="sub" style="font-size:13px;text-align:center">Najprej poveži trenažer (Nova vožnja → Naprave) ali vklopi testni način.</span>'}`;
   if ($('woRt')) $('woRt').addEventListener('change', () => { S.set.routeId = $('woRt').value; saveSet(); });
   $('woRtT').addEventListener('click', () => { if (!S.routes.length) return; S.woRoute = !S.woRoute; LS.set('woRoute', S.woRoute); renderWorkouts(); });
-  $('woEdit').addEventListener('click', () => openEditor(w, !w.mine));
-  $('woDup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(w)); c.id = 'c' + Date.now(); c.name = w.name + ' (kopija)'; c.cat = w.mine ? w.cat : 'Moje'; delete c.mine; LS.set('workouts', myWorkouts().concat([c])); S.wsel = c.id; S.wcat = 0; renderWorkouts(); toast('Vadba podvojena.'); });
-  if ($('woDel')) $('woDel').addEventListener('click', () => { const bt = $('woDel'); if (!bt.dataset.armed) { bt.dataset.armed = 1; bt.textContent = 'Res izbriši?'; return; } LS.set('workouts', myWorkouts().filter((x) => x.id !== w.id)); S.wsel = 'b-2x20'; renderWorkouts(); });
+  $('woToLib').addEventListener('click', (e) => { e.preventDefault(); S.lwsel = w.id; renderLibWorkouts(); setLibTab('workouts'); showView('library'); });
   $('woGo').addEventListener('click', () => {
     const r = S.woRoute ? routeById(S.set.routeId) : null;
     const wo = Object.assign({ id: w.id, name: w.name, test: w.test }, woExpand(w.b));
@@ -988,6 +1003,29 @@ function renderWorkouts() {
   });
 }
 const fmtMin = (m) => m < 1 ? Math.round(m * 60) + ' s' : (m % 1 ? fmt(m, 1) : m) + ' min';
+/* knjižnica: upravljanje vadb */
+S.lwcat = 0; S.lwsel = 'b-2x20';
+function renderLibWorkouts() {
+  const p = prof(), cat = WCATS[S.lwcat], list = allWorkouts().filter((w) => cat === 'Vse' || w.cat === cat);
+  $('lwCats').innerHTML = WCATS.map((c, i) => `<button class="chip${i === S.lwcat ? ' on' : ''}" data-i="${i}">${c}</button>`).join('');
+  $('lwList').innerHTML = list.length ? list.map((w) => { const e = woExpand(w.b), st = woStats(e.segs, p.ftp); return `<button class="woc${w.id === S.lwsel ? ' on' : ''}" data-id="${esc(w.id)}"><span class="top"><b>${esc(w.name)}</b><span>${w.mine ? 'moja · ' : ''}${esc(w.cat)}</span></span><span class="wograph" style="height:38px;display:block">${woBars(e.segs, e.total)}</span><span class="meta">${hms(e.total)} · TSS ${st.tss} · IF ${fmt(st.ifac, 2)}</span></button>`; }).join('') : '<div class="empty">Ni vadb v tej skupini.</div>';
+  const w = woById(S.lwsel) || list[0];
+  if (!w) { $('lwDet').innerHTML = '<div class="empty">Izberi vadbo.</div>'; return; }
+  S.lwsel = w.id;
+  const e = woExpand(w.b), st = woStats(e.segs, p.ftp);
+  $('lwDet').innerHTML = `<div><div style="font:700 28px/1.05 var(--num)">${esc(w.name)}</div><div class="sub" style="margin-top:4px">${w.mine ? 'Moja vadba' : 'Vgrajena vadba'} · ${esc(w.cat)}</div><div class="sub" style="margin-top:6px">${esc(w.desc || '')}</div></div>
+    <div class="wograph" style="height:140px">${woBars(e.segs, e.total)}</div><div class="woaxis">${axisHTML(e.total)}</div>
+    <div class="sub">${hms(e.total)} · TSS ${st.tss} · IF ${fmt(st.ifac, 2)} · ${w.b.length} ${w.b.length === 1 ? 'blok' : w.b.length === 2 ? 'bloka' : w.b.length < 5 ? 'bloki' : 'blokov'}</div>
+    <div class="row" style="flex-wrap:wrap;margin-top:auto">${w.mine ? '<button id="lwEdit" class="btn primary">Uredi</button>' : '<button id="lwEdit" class="btn primary">Uredi kopijo</button>'}<button id="lwDup" class="btn">Podvoji</button>${w.mine ? '<button id="lwDel" class="btn danger">Izbriši</button>' : ''}</div>
+    <button id="lwUse" class="btn big">Izberi za vadbo →</button>
+    ${w.mine ? '' : '<div class="sub" style="font-size:13px">Vgrajenih vadb ni mogoče spremeniti, lahko pa narediš svojo kopijo.</div>'}`;
+  $('lwEdit').addEventListener('click', () => openEditor(w, !w.mine));
+  $('lwDup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(w)); c.id = 'c' + Date.now(); c.name = w.name + ' (kopija)'; c.cat = w.mine ? w.cat : 'Moje'; delete c.mine; LS.set('workouts', myWorkouts().concat([c])); S.lwsel = c.id; S.lwcat = 0; renderLibWorkouts(); renderWorkouts(); toast('Vadba podvojena.'); });
+  if ($('lwDel')) $('lwDel').addEventListener('click', () => { const bt = $('lwDel'); if (!bt.dataset.armed) { bt.dataset.armed = 1; bt.textContent = 'Res izbriši?'; return; } LS.set('workouts', myWorkouts().filter((x) => x.id !== w.id)); S.lwsel = 'b-2x20'; if (S.wsel === w.id) S.wsel = 'b-2x20'; renderLibWorkouts(); renderWorkouts(); toast('Vadba izbrisana.'); });
+  $('lwUse').addEventListener('click', () => { S.wsel = w.id; S.wcat = 0; renderWorkouts(); setTrMode('wo'); showView('train'); });
+}
+$('lwCats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.lwcat = +b.dataset.i; renderLibWorkouts(); });
+$('lwList').addEventListener('click', (e) => { const b = e.target.closest('.woc'); if (!b) return; S.lwsel = b.dataset.id; renderLibWorkouts(); });
 $('woCats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.wcat = +b.dataset.i; renderWorkouts(); });
 $('woList').addEventListener('click', (e) => { const b = e.target.closest('.woc'); if (!b) return; S.wsel = b.dataset.id; renderWorkouts(); });
 $('woNew').addEventListener('click', () => openEditor({ id: null, name: 'Nova vadba', cat: 'Moje', b: [rp_(10, 45, 70, 'Ogrevanje'), st_(20, 90, 'Glavni del'), rp_(10, 55, 40, 'Ohlajanje')] }, true));
@@ -1068,7 +1106,7 @@ $('weRows').addEventListener('change', (e) => {
   renderEditor();
 });
 $('weName').addEventListener('change', () => { S.we.name = $('weName').value.trim() || S.we.name; });
-const closeEditor = () => { renderWorkouts(); showView('workouts'); };
+const closeEditor = () => { renderWorkouts(); renderLibWorkouts(); setLibTab('workouts'); showView('library'); };
 $('weBack').addEventListener('click', (e) => { e.preventDefault(); closeEditor(); });
 $('weCancel').addEventListener('click', closeEditor);
 $('weSave').addEventListener('click', () => {
@@ -1076,7 +1114,7 @@ $('weSave').addEventListener('click', () => {
   we.name = $('weName').value.trim() || we.name;
   const list = myWorkouts(), w = { id: we.id || 'c' + Date.now(), name: we.name, cat: we.cat, desc: we.desc, b: we.b };
   const i = list.findIndex((x) => x.id === w.id); if (i >= 0) list[i] = w; else list.push(w);
-  LS.set('workouts', list); S.wsel = w.id; S.wcat = WCATS.indexOf(w.cat) > 0 ? WCATS.indexOf(w.cat) : 0; toast('Vadba shranjena.'); closeEditor();
+  LS.set('workouts', list); S.wsel = S.lwsel = w.id; S.wcat = S.lwcat = WCATS.indexOf(w.cat) > 0 ? WCATS.indexOf(w.cat) : 0; toast('Vadba shranjena.'); closeEditor();
 });
 
 /* import .zwo / .erg / .mrc */
@@ -1128,7 +1166,7 @@ $('woImp').addEventListener('change', async (e) => {
     } catch (err) { toast(f.name + ': ' + err.message, 6000); }
   }
   e.target.value = '';
-  if (n) { S.wcat = WCATS.indexOf('Moje'); renderWorkouts(); toast('Uvoženih vadb: ' + n); }
+  if (n) { S.lwcat = WCATS.indexOf('Moje'); S.lwsel = S.wsel; renderLibWorkouts(); renderWorkouts(); toast('Uvoženih vadb: ' + n); }
 });
 
 /* ERG control during ride */
@@ -1248,7 +1286,7 @@ $('endLater').addEventListener('click', () => {
   R.on = false; clearInterval(R.iv);
   if (BT.tr.ctrl) { lastSent = null; lastSentT = 0; R.ctl = 'sim'; sendGrade(0); }
   try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { }
-  renderAll(); showView('setup'); toast('Vožnja je shranjena. Nadaljuješ jo na zaslonu Nova vožnja.', 5000);
+  renderAll(); showView('train'); toast('Vožnja je shranjena. Nadaljuješ jo na zaslonu Vadba.', 5000);
 });
 
 /* ---------------- ride analysis ---------------- */
@@ -1439,7 +1477,7 @@ function weekStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate
 function renderArchive() {
   const p = prof(), all = myRides().sort((a, b) => b.date - a.date);
   const since = Date.now() - APER[S.aper][1] * 86400000, rs = all.filter((x) => x.date >= since);
-  $('aTitle').textContent = 'Arhiv vadbe · ' + p.name;
+  $('aTitle').textContent = 'Statistika · ' + p.name;
   $('aSub').textContent = all.length ? 'Skupaj ' + all.length + ' ' + voz(all.length) + ' od ' + dLong(all[all.length - 1].date) : 'Še ni zapisanih voženj. Po vsaki vožnji se tukaj shranijo vsi podatki.';
   $('aPer').innerHTML = APER.map((x, i) => `<button class="chip${i === S.aper ? ' on' : ''}" data-i="${i}">${x[0]}</button>`).join('');
   const sum = (k) => rs.reduce((a, x) => a + (x[k] || 0), 0);
@@ -1483,7 +1521,7 @@ function renderArchive() {
 $('aPer').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.aper = +b.dataset.i; renderArchive(); });
 $('aWk').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.awk = b.dataset.v; renderArchive(); });
 $('aZt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.azt = b.dataset.v; renderArchive(); });
-$('aRoutes').addEventListener('click', (e) => { const r = e.target.closest('[data-route]'); if (!r || !routeById(r.dataset.route)) return; S.rsel = r.dataset.route; renderRoutes(); showView('routes'); });
+$('aRoutes').addEventListener('click', (e) => { const r = e.target.closest('[data-route]'); if (!r || !routeById(r.dataset.route)) return; S.rsel = r.dataset.route; renderRoutes(); setLibTab('routes'); showView('library'); });
 $('aTable').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openRide(tr.dataset.id); });
 $('aTable').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') openRide(tr.dataset.id); });
 

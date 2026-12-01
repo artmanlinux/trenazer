@@ -6,7 +6,11 @@ Program za vožnjo lastnih posnetih poti (s Hammerhead Karoo 2) na pametnem tren
 
 1. Prenesi datoteko **`trenazer.html`** (gumb *Download raw file*).
 2. Odpri jo v **Chromu ali Edgu** na računalniku (dvoklik ali povleci v okno brskalnika).
-3. Izberi kolesarja, poveži naprave, naloži pot in začni.
+3. Izberi kolesarja. Meni ima štiri dele:
+   - **Vadba:** izbereš vožnjo po poti ali strukturirano vadbo (ERG) in začneš;
+   - **Knjižnica:** dodajaš in urejaš poti in vadbe;
+   - **Statistika:** vse vožnje, forma, razvoj FTP, rekordi;
+   - **Nastavitve:** podatki kolesarja, naprave, viri podatkov in način vožnje.
 
 Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu ali Safariju, ne na iPhonu ali iPadu).
 

@@ -2,10 +2,10 @@
 <nav id="nav" class="nav hidden">
   <button id="navWho" class="navwho"><span class="av s" id="navAv"></span><span><b id="navName"></b><small>Zamenjaj kolesarja</small></span></button>
   <div class="tabs" role="tablist">
-    <button data-v="setup" role="tab">Nova vožnja</button>
-    <button data-v="routes" role="tab">Poti</button>
-    <button data-v="workouts" role="tab">Vadbe</button>
-    <button data-v="archive" role="tab">Arhiv vadbe</button>
+    <button data-v="train" role="tab">Vadba</button>
+    <button data-v="library" role="tab">Knjižnica</button>
+    <button data-v="archive" role="tab">Statistika</button>
+    <button data-v="settings" role="tab">Nastavitve</button>
   </div>
   <div id="btWarn" class="err hidden" style="margin-left:auto;font-size:13px;max-width:420px"></div>
 </nav>
@@ -18,14 +18,12 @@
   </div>
 </section>
 
-<!-- ===================== PRED VOŽNJO ===================== -->
-<section id="setup" class="view">
-  <header><h1>Nova vožnja</h1><div class="sub">Poveži naprave in izberi pot</div></header>
-  <div id="resumeBox" class="note hidden" style="align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--acc)"></div>
+<!-- ===================== NASTAVITVE ===================== -->
+<section id="settings" class="view hidden">
+  <header><h1>Nastavitve</h1><div class="sub">Kolesar, naprave in način vožnje · shranjeno na tem računalniku</div></header>
   <div class="setup-grid">
     <section class="card">
       <div class="row between"><h2 id="pTitle">Tvoji podatki</h2><span class="sub" style="font-size:13px">Shranjeno na tem računalniku</span></div>
-      <div id="pMini" class="mini4"></div>
       <div class="fields">
         <label class="field">Ime<span class="inp"><input id="fName" maxlength="20"></span></label>
         <label class="field">Starost<span class="inp"><input id="fAge" type="number" min="5" max="99"><span>let</span></span></label>
@@ -36,7 +34,7 @@
         <label class="field">Hitrost v programu<span class="inp"><input id="fSpd" type="number" min="60" max="120" step="1"><span>%</span></span></label>
       </div>
       <div class="note"><span id="pNote"></span></div>
-      <div class="row"><button id="pDel" class="btn danger">Izbriši kolesarja</button></div>
+      <div class="row" style="flex-wrap:wrap"><button id="pAdd2" class="btn">+ Dodaj kolesarja</button><button id="pDel" class="btn danger">Izbriši kolesarja</button></div>
     </section>
 
     <section class="card">
@@ -45,51 +43,87 @@
       <div class="dev"><span id="dPm" class="dot"></span><span class="grow"><b>Merilec moči</b><small id="sPm">Magene P505 · moč, kadenca, L/D</small></span><button id="bPm" class="btn">Poveži</button></div>
       <div class="dev"><span id="dCd" class="dot"></span><span class="grow"><b>Merilec kadence</b><small id="sCd">Senzor na ročici ali čevlju</small></span><button id="bCd" class="btn">Poveži</button></div>
       <div class="dev"><span id="dHr" class="dot"></span><span class="grow"><b>Srčni utrip</b><small id="sHr">Prsni pas ali ura</small></span><button id="bHr" class="btn">Poveži</button></div>
-      <h2 style="margin-top:6px">Viri podatkov</h2>
+    </section>
+    <section class="card">
+      <h2>Viri podatkov</h2>
       <div class="row between"><span>Vir moči</span><div class="seg" id="srcP"><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
       <div class="row between"><span>Vir kadence</span><div class="seg" id="srcC"><button data-v="cd">Merilec kadence</button><button data-v="pm">Merilec moči</button><button data-v="tr">Trenažer</button></div></div>
-      <div class="field" style="margin-top:6px;font-size:15px;color:#c9d1d9">
+      <h2 style="margin-top:6px">Vožnja</h2>
+      <div class="field" style="font-size:15px;color:#c9d1d9">
         <div class="row between"><span>Jakost naklona</span><b id="strV" style="color:var(--acc)">50 %</b></div>
         <input id="str" class="range" type="range" min="0" max="100" step="5" aria-label="Jakost naklona">
         <span class="sub" style="font-size:13px">Koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.</span>
       </div>
       <div class="row between"><span>Prikaz moči</span><div class="seg" id="pwinSeg"><button data-v="0">Trenutno</button><button data-v="1">1 s</button><button data-v="2">2 s</button><button data-v="3">3 s</button></div></div>
       <div class="row between"><span>Glajenje naklona</span><div class="seg" id="smSeg"><button data-v="0">Malo</button><button data-v="1">Srednje</button><button data-v="2">Močno</button></div></div>
-      <label class="row" style="font-size:15px;color:#c9d1d9;margin-top:auto"><input id="demo" type="checkbox" style="width:20px;height:20px;accent-color:var(--acc)"> Testni način brez naprav (moč nastaviš z drsnikom)</label>
+      <h2 style="margin-top:6px">Preizkus</h2>
+      <label class="row" style="font-size:15px;color:#c9d1d9"><input id="demo" type="checkbox" style="width:20px;height:20px;accent-color:var(--acc)"> Testni način brez naprav (moč nastaviš z drsnikom)</label>
     </section>
 
-    <section class="card">
-      <div class="row between"><h2>Pot</h2><button id="toRoutes" class="btn">Shranjene poti (<span id="nRoutes">0</span>)</button></div>
-      <div id="rSel" class="rsel"></div>
-      <label id="drop" class="drop">Naloži pot: povleci sem ali <u>izberi datoteko</u> (FIT ali GPX)<input id="file" type="file" accept=".fit,.gpx" multiple class="hidden"></label>
-      <div id="loadErr" class="err"></div>
-      <div style="margin-top:auto" class="field"><button id="start" class="btn primary big">Začni vožnjo</button><span id="startNote" class="sub" style="font-size:13px;text-align:center"></span></div>
-    </section>
   </div>
 </section>
 
-<!-- ===================== SHRANJENE POTI ===================== -->
-<section id="routes" class="view hidden">
-  <header class="row between" style="flex-wrap:wrap">
-    <div><h1>Poti</h1><div class="sub">Skupne za vso družino · najboljši časi vseh kolesarjev</div></div>
-    <div class="row"><label class="inp" style="width:280px"><input id="q" placeholder="Išči pot …" aria-label="Išči pot"></label>
-    <label class="btn primary" style="display:flex;align-items:center">+ Naloži novo pot<input id="file2" type="file" accept=".fit,.gpx" multiple class="hidden"></label></div>
+<!-- ===================== VADBA (ZAČETEK) ===================== -->
+<section id="train" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap;align-items:flex-end">
+    <div><h1>Vadba</h1><div class="sub">Izberi vožnjo po poti ali strukturirano vadbo</div></div>
+    <div class="seg" id="trMode" style="padding:5px"><button data-v="route" style="height:44px;padding:0 18px;font-size:15px">Vožnja po poti</button><button data-v="wo" style="height:44px;padding:0 18px;font-size:15px">Strukturirana vadba (ERG)</button></div>
   </header>
-  <div class="routes-grid">
+  <div id="resumeBox" class="note hidden" style="align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--acc)"></div>
+  <div id="pMini" class="mini4"></div>
+  <div id="trRoute" class="routes-grid" style="grid-template-columns:minmax(0,1fr) 440px">
     <section class="card" style="min-height:0">
-      <div class="row between" style="flex-wrap:wrap"><div class="chips" id="filt"></div><span class="sub" id="rCount"></span></div>
-      <div class="rhead"><span></span><span>Ime poti</span><span class="r">Dolžina</span><span class="r">Vzpon</span><span class="r">Najbolj strmo</span><span class="r">Najboljši čas</span><span class="r">Zadnjič</span></div>
-      <div id="rList" class="rlist"></div>
+      <div class="row between" style="flex-wrap:wrap"><h2>Poti</h2><label class="inp" style="width:240px"><input id="tq" placeholder="Išči pot …" aria-label="Išči pot"></label></div>
+      <div id="trList" class="wolist"></div>
+      <label id="drop" class="drop">Nova pot: povleci sem ali <u>izberi datoteko</u> (FIT ali GPX)<input id="file" type="file" accept=".fit,.gpx" multiple class="hidden"></label>
+      <div id="loadErr" class="err"></div>
     </section>
-    <aside class="card" id="rDet"></aside>
+    <aside class="card">
+      <div id="rSel" class="rsel"></div>
+      <div id="trDev" class="trdev"></div>
+      <div style="margin-top:auto" class="field"><button id="start" class="btn primary big">Začni vožnjo</button><span id="startNote" class="sub" style="font-size:13px;text-align:center"></span></div>
+    </aside>
+  </div>
+  <div id="trWo" class="routes-grid hidden" style="grid-template-columns:minmax(0,1fr) 500px">
+    <section class="card" style="min-height:0">
+      <div class="chips" id="woCats"></div>
+      <div id="woList" class="wolist"></div>
+    </section>
+    <aside class="card" id="woDet"></aside>
   </div>
 </section>
 
+<!-- ===================== KNJIŽNICA ===================== -->
+<section id="library" class="view hidden">
+  <header class="row between" style="flex-wrap:wrap;align-items:flex-end">
+    <div><h1>Knjižnica</h1><div class="sub">Dodajanje in urejanje poti in vadb · skupno za vso družino</div></div>
+    <div class="seg" id="libTab" style="padding:5px"><button data-v="routes" style="height:44px;padding:0 18px;font-size:15px">Poti</button><button data-v="workouts" style="height:44px;padding:0 18px;font-size:15px">Vadbe</button></div>
+  </header>
+  <div id="libRoutes" style="display:flex;flex-direction:column;gap:16px;flex:1">
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><label class="inp" style="width:280px"><input id="q" placeholder="Išči pot …" aria-label="Išči pot"></label>
+    <label class="btn primary" style="display:flex;align-items:center">+ Naloži novo pot (FIT ali GPX)<input id="file2" type="file" accept=".fit,.gpx" multiple class="hidden"></label></div>
+    <div class="routes-grid">
+      <section class="card" style="min-height:0">
+        <div class="row between" style="flex-wrap:wrap"><div class="chips" id="filt"></div><span class="sub" id="rCount"></span></div>
+        <div class="rhead"><span></span><span>Ime poti</span><span class="r">Dolžina</span><span class="r">Vzpon</span><span class="r">Najbolj strmo</span><span class="r">Najboljši čas</span><span class="r">Zadnjič</span></div>
+        <div id="rList" class="rlist"></div>
+      </section>
+      <aside class="card" id="rDet"></aside>
+    </div>
+  </div>
+  <div id="libWos" class="hidden" style="display:flex;flex-direction:column;gap:16px;flex:1">
+    <div class="row" style="justify-content:flex-end;flex-wrap:wrap"><label class="btn" style="display:flex;align-items:center">Uvozi (.zwo, .erg, .mrc)<input id="woImp" type="file" accept=".zwo,.erg,.mrc" multiple class="hidden"></label><button id="woNew" class="btn primary">+ Nova vadba</button></div>
+    <div class="routes-grid" style="grid-template-columns:minmax(0,1fr) 460px">
+      <section class="card" style="min-height:0"><div class="chips" id="lwCats"></div><div id="lwList" class="wolist"></div></section>
+      <aside class="card" id="lwDet"></aside>
+    </div>
+  </div>
+</section>
 
 <!-- ===================== ARHIV VADBE ===================== -->
 <section id="archive" class="view hidden">
   <header class="row between" style="flex-wrap:wrap">
-    <div><h1 id="aTitle">Arhiv vadbe</h1><div class="sub" id="aSub"></div></div>
+    <div><h1 id="aTitle">Statistika</h1><div class="sub" id="aSub"></div></div>
     <div class="chips" id="aPer"></div>
   </header>
   <div id="aTiles" class="tiles6"></div>
@@ -128,26 +162,11 @@
   </div>
 </dialog>
 
-<!-- ===================== VADBE ===================== -->
-<section id="workouts" class="view hidden">
-  <header class="row between" style="flex-wrap:wrap">
-    <div><h1>Vadbe</h1><div class="sub">Strukturirani treningi v načinu ERG · moč v % FTP, zato ustrezajo vsem kolesarjem</div></div>
-    <div class="row"><label class="btn" style="display:flex;align-items:center">Uvozi (.zwo, .erg, .mrc)<input id="woImp" type="file" accept=".zwo,.erg,.mrc" multiple class="hidden"></label><button id="woNew" class="btn primary">+ Nova vadba</button></div>
-  </header>
-  <div class="routes-grid" style="grid-template-columns:minmax(0,1fr) 500px">
-    <section class="card" style="min-height:0">
-      <div class="chips" id="woCats"></div>
-      <div id="woList" class="wolist"></div>
-    </section>
-    <aside class="card" id="woDet"></aside>
-  </div>
-</section>
-
 <!-- ===================== UREJEVALNIK VADBE ===================== -->
 <section id="weditor" class="view hidden">
   <header class="row between" style="flex-wrap:wrap;align-items:flex-end">
     <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:300px">
-      <a href="#" id="weBack" style="font-size:14px;text-decoration:none">← Vadbe</a>
+      <a href="#" id="weBack" style="font-size:14px;text-decoration:none">← Knjižnica · Vadbe</a>
       <label class="inp" style="height:52px;max-width:560px"><input id="weName" aria-label="Ime vadbe" style="font:700 28px var(--num)"></label>
     </div>
     <div class="row" style="flex-wrap:wrap">

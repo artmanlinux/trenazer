@@ -198,3 +198,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .toggle{width:46px;height:28px;border-radius:14px;border:0;background:#2c343e;position:relative;flex:none}
 .toggle::after{content:'';position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:10px;background:#9aa4ae;transition:left .15s}
 .toggle.on{background:var(--acc)}.toggle.on::after{left:22px;background:#15110a}
+.trdev{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--card2)}
+#train .wolist,#library .wolist{align-content:start}
+.routes-grid>aside{align-self:start;position:sticky;top:88px;max-height:calc(100vh - 100px);overflow:auto}
+@media(max-width:1100px){.routes-grid>aside{position:static;max-height:none}}
