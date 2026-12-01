@@ -47,7 +47,7 @@ function dbDel(store, id) {
 const S = {
   profiles: LS.get('profiles', [{ id: 'p1', name: 'Jaz', age: 40, kg: 75, ftp: 220, hr: null, bike: 8.5, color: COLORS[0] }]),
   who: LS.get('who', 'p1'),
-  set: Object.assign({ srcP: 'pm', srcC: 'pm', strength: 50, routeId: null, demo: false }, LS.get('settings', {})),
+  set: Object.assign({ srcP: 'pm', srcC: 'pm', strength: 50, routeId: null, demo: false, smooth: 0, pwin: 1, rev: false, startKm: 0 }, LS.get('settings', {})),
   routes: [], rides: [], rfilter: 0, rsel: null
 };
 const prof = () => S.profiles.find((p) => p.id === S.who) || S.profiles[0];
@@ -59,7 +59,7 @@ const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who
 const saveSet = () => LS.set('settings', S.set);
 const routeById = (id) => S.routes.find((r) => r.id === id);
 const built = new Map();
-function getBuilt(r) { if (!built.has(r.id)) built.set(r.id, finishRoute(r.s, 80)); return built.get(r.id); }
+function getBuilt(r, rev) { const k = r.id + '|' + (rev ? 1 : 0) + '|' + S.set.smooth; if (!built.has(k)) built.set(k, finishRoute(rev ? reverseSamples(r.s) : r.s, S.set.smooth)); return built.get(k); }
 function bestFor(routeId, pid) {
   const xs = S.rides.filter((x) => x.routeId === routeId && x.pid === pid && x.complete);
   return xs.length ? xs.reduce((a, b) => (b.time < a.time ? b : a)) : null;
@@ -138,6 +138,13 @@ function segInit(id, key) {
   paint();
 }
 segInit('srcP', 'srcP'); segInit('srcC', 'srcC');
+function segNum(id, key, after) {
+  const el = $(id), paint = () => el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.v === S.set[key]));
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.set[key] = +b.dataset.v; saveSet(); paint(); if (after) after(); });
+  paint();
+}
+segNum('pwinSeg', 'pwin');
+segNum('smSeg', 'smooth', () => { built.clear(); renderRouteSel(); renderRoutes(); });
 $('str').value = S.set.strength; $('strV').textContent = S.set.strength + ' %';
 $('str').addEventListener('input', () => { S.set.strength = +$('str').value; $('strV').textContent = S.set.strength + ' %'; saveSet(); });
 $('demo').checked = S.set.demo;
@@ -154,11 +161,18 @@ function renderRouteSel() {
   const r = routeById(S.set.routeId);
   $('nRoutes').textContent = S.routes.length;
   if (!r) { $('rSel').innerHTML = '<div class="sub">Še ni izbrane poti. Naloži FIT ali GPX datoteko s Karooja.</div>'; updateStart(); return; }
-  const b = getBuilt(r), best = bestFor(r.id, prof().id);
-  $('rSel').innerHTML = `<div class="nm">${esc(r.name)}</div><div class="sub" style="font-size:13px">${esc(r.file)}</div>
-    <svg class="mini" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="${profilePath(b, 400, 80)}" fill="#ffc93c" opacity=".85"/></svg>
-    <div class="stats3"><div><small>Dolžina</small><b>${fmt(b.length / 1000)} km</b></div><div><small>Vzpon</small><b>↑ ${thou(b.ascent)} m</b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
-    <div class="sub" style="font-size:13px">${best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`;
+  const b = getBuilt(r, S.set.rev), best = bestFor(r.id, prof().id), maxKm = Math.max(0, Math.floor((b.length - 200) / 100) / 10);
+  if (S.set.startKm > maxKm) S.set.startKm = 0;
+  const sx = S.set.startKm * 1000;
+  $('rSel').innerHTML = `<div class="nm">${esc(r.name)}${S.set.rev ? ' <span style="font-size:.6em;color:var(--acc)">obratno</span>' : ''}</div><div class="sub" style="font-size:13px">${esc(r.file)}</div>
+    <div style="position:relative"><svg class="mini" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="${profilePath(b, 400, 80)}" fill="#ffc93c" opacity=".85"/></svg>${sx ? `<div style="position:absolute;top:0;bottom:0;left:0;width:${(sx / b.length * 100).toFixed(1)}%;background:rgba(13,16,20,.7);border-right:2px solid #fff"></div>` : ''}</div>
+    <div class="stats3"><div><small>Dolžina</small><b>${fmt((b.length - sx) / 1000)} km</b></div><div><small>Vzpon</small><b>↑ ${thou(b.ascent)} m</b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
+    <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
+    <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)">${S.set.startKm ? fmt(S.set.startKm) + ' km' : 'začetku'}</b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
+    <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`;
+  $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
+  $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; $('skV').textContent = S.set.startKm ? fmt(S.set.startKm) + ' km' : 'začetku'; });
+  $('sk').addEventListener('change', () => { saveSet(); renderRouteSel(); });
   updateStart();
 }
 function updateStart() {
@@ -186,12 +200,12 @@ async function loadFiles(files) {
       else pts = parseFIT(await f.arrayBuffer()).records;
       const s = resamplePoints(pts, 10);
       const r = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), name: niceName(f.name), file: f.name, created: Date.now(), fav: false, s };
-      const b = finishRoute(s, 80);
+      const b = finishRoute(s, S.set.smooth);
       r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
-      await dbPut('routes', r); S.routes.push(r); built.set(r.id, b); last = r;
+      await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r;
     } catch (e) { $('loadErr').textContent = f.name + ': ' + e.message; }
   }
-  if (last) { S.set.routeId = last.id; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name); }
+  if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name); }
   renderRouteSel(); renderRoutes();
 }
 $('file').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
@@ -209,13 +223,13 @@ function showView(v) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   window.scrollTo(0, 0);
 }
-function renderAll() { renderProfiles(); renderRouteSel(); renderRoutes(); renderArchive(); renderWorkouts(); }
+function renderAll() { renderProfiles(); renderResume(); renderRouteSel(); renderRoutes(); renderArchive(); renderWorkouts(); }
 document.querySelector('.tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.v === 'routes') { S.rsel = S.rsel || S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); }
   if (b.dataset.v === 'archive') renderArchive();
   if (b.dataset.v === 'workouts') renderWorkouts();
-  if (b.dataset.v === 'setup') { renderProfiles(); renderRouteSel(); }
+  if (b.dataset.v === 'setup') { renderProfiles(); renderResume(); renderRouteSel(); }
   showView(b.dataset.v);
 });
 $('toRoutes').addEventListener('click', () => { S.rsel = S.set.routeId || (S.routes[0] && S.routes[0].id); renderRoutes(); showView('routes'); });
@@ -252,11 +266,11 @@ function renderDetail() {
     <div class="row" style="margin-top:auto"><button id="rDelB" class="btn danger">Izbriši pot</button></div>
     <button id="rUse" class="btn primary big">Izberi to pot</button>`;
   $('rnm').addEventListener('change', async () => { r.name = $('rnm').value.trim() || r.name; await dbPut('routes', r); renderRoutes(); renderRouteSel(); });
-  $('rUse').addEventListener('click', () => { S.set.routeId = r.id; saveSet(); renderRouteSel(); showView('setup'); });
+  $('rUse').addEventListener('click', () => { S.set.routeId = r.id; S.set.startKm = 0; saveSet(); renderRouteSel(); showView('setup'); });
   $('rDelB').addEventListener('click', async () => {
     const btn = $('rDelB');
     if (!btn.dataset.armed) { btn.dataset.armed = 1; btn.textContent = 'Res izbriši? Klikni še enkrat'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = 'Izbriši pot'; } }, 3000); return; }
-    await dbDel('routes', r.id); S.routes = S.routes.filter((x) => x.id !== r.id); built.delete(r.id);
+    await dbDel('routes', r.id); S.routes = S.routes.filter((x) => x.id !== r.id); built.clear();
     if (S.set.routeId === r.id) { S.set.routeId = null; saveSet(); }
     S.rsel = S.routes[0] && S.routes[0].id; renderRoutes(); renderRouteSel();
   });
@@ -436,15 +450,17 @@ function rideTrPill() {
 }
 $('demoP').addEventListener('input', () => { $('demoV').textContent = $('demoP').value + ' W'; });
 
-$('start').addEventListener('click', () => { const r = routeById(S.set.routeId); if (r) startRide(r, getBuilt(r), null); });
-function startRide(r, built, wo) {
+$('start').addEventListener('click', () => { const r = routeById(S.set.routeId); if (!r) return; const b = getBuilt(r, S.set.rev); startRide(r, b, null, { startX: Math.min(b.length - 200, Math.max(0, S.set.startKm * 1000)), rev: S.set.rev }); });
+function startRide(r, built, wo, opt = {}) {
   const p = prof();
   Object.assign(R, { on: true, paused: false, route: r, b: built, p, mass: p.kg + p.bike, x: 0, v: 0, time: 0, kj: 0, rec: [], pHist: [], pAvg: 0, hrSum: 0, hrN: 0, pSum: 0, pN: 0, crank: 0, startDate: Date.now(), lastRec: -1, maxEle: 0, climbed: 0, lastEle: null,
-    cmpH: [], cmpPm: 0, cmpTr: 0, cmpT: 0, wo, wt: 0, woInt: 1, woSim: false, dist: 0, corr: 0, ergLast: null, ergT: 0, segIdx: -1, lastCorrT: 0 });
-  $('rName').textContent = wo ? wo.name : r.name;
+    startX: opt.startX || 0, rev: !!opt.rev, ph: [], pDisp: 0, cadS: 0, cmpH: [], cmpPm: 0, cmpTr: 0, cmpT: 0, wo, wt: 0, woInt: 1, woSim: false, dist: 0, corr: 0, ergLast: null, ergT: 0, segIdx: -1, lastCorrT: 0 });
+  R.x = R.startX;
+  $('rName').textContent = wo ? wo.name : r.name + (R.rev ? ' (obratno)' : '');
   $('rMeta').textContent = wo ? (r.id ? 'Po poti: ' + r.name : 'Ravna cesta') + ' · ' + hms(wo.total) + ' · TSS ' + woStats(wo.segs, p.ftp).tss : fmt(R.b.length / 1000) + ' km · ↑ ' + thou(R.b.ascent) + ' m · ' + r.file;
   $('pRider').textContent = p.name + ' · ' + fmt(p.kg, p.kg % 1 ? 1 : 0) + ' kg · FTP ' + p.ftp + ' W';
   $('pStr').textContent = S.set.strength + ' %';
+  $('svAhead').textContent = 'Naslednjih 500 m';
   $('demoBox').classList.toggle('hidden', !(S.set.demo && !BT.pm.connected && !BT.tr.connected) || !!wo);
   $('pause').textContent = 'Pavza';
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
@@ -458,17 +474,27 @@ function startRide(r, built, wo) {
   lastSent = null;
   if (BT.tr.ctrl) cpWrite([0x07]);
   try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
-  R.last = performance.now(); R.camLo = null; R.ang = null;
+  R.last = performance.now(); R.camLo = null; R.ang = null; R.lastF = null;
   clearInterval(R.iv); R.iv = setInterval(tick, 100);
   resizeCanvases(); requestAnimationFrame(draw);
 }
+function setStrength(v) { S.set.strength = Math.max(0, Math.min(150, v)); saveSet(); $('pStr').textContent = S.set.strength + ' %'; $('str').value = Math.min(100, S.set.strength); $('strV').textContent = S.set.strength + ' %'; lastSent = null; lastSentT = 0; }
+$('strMinus').addEventListener('click', () => setStrength(S.set.strength - 5));
+$('strPlus').addEventListener('click', () => setStrength(S.set.strength + 5));
+document.addEventListener('keydown', (e) => {
+  if (!R.on || e.target.closest('input,select,textarea')) return;
+  const up = e.key === 'ArrowUp' || e.key === '+', dn = e.key === 'ArrowDown' || e.key === '-';
+  if (!up && !dn) return;
+  e.preventDefault();
+  if (R.wo && !R.woSim && !(R.woSeg && R.woSeg.free)) (up ? $('woPlus') : $('woMinus')).click(); else setStrength(S.set.strength + (up ? 5 : -5));
+});
 $('pause').addEventListener('click', () => { R.paused = !R.paused; $('pause').textContent = R.paused ? 'Nadaljuj' : 'Pavza'; });
-$('end').addEventListener('click', () => finish(false));
 
 function tick() {
   if (!R.on) return;
   const now = performance.now(); let dt = (now - R.last) / 1000; R.last = now;
   if (dt > 1) dt = 1;
+  if (R.time > 5 && performance.now() - (R.savedT || 0) > 5000) saveResume();
   if (R.wo && !R.paused) woStep(dt);
   let P = Math.max(0, curPower() || 0);
   if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
@@ -476,6 +502,7 @@ function tick() {
     R.cmpH.push([BT.pm.power, BT.tr.power]); if (R.cmpH.length > 300) R.cmpH.shift();
     if (BT.pm.power > 30 || BT.tr.power > 30) { R.cmpPm += BT.pm.power * dt; R.cmpTr += BT.tr.power * dt; R.cmpT += dt; }
   } else if (R.cmpH.length) R.cmpH = [];
+  { const now = performance.now(); R.ph.push([now, P]); while (R.ph.length && now - R.ph[0][0] > 3200) R.ph.shift(); const w = S.set.pwin; if (!w) R.pDisp = P; else { const xs = R.ph.filter((q) => now - q[0] <= w * 1000); R.pDisp = xs.reduce((u, q) => u + q[1], 0) / xs.length; } }
   R.pHist.push(P); if (R.pHist.length > 30) R.pHist.shift();
   R.pAvg = R.pHist.reduce((a, b) => a + b, 0) / R.pHist.length;
   const here = routeAt(R.b, R.x);
@@ -501,7 +528,7 @@ function tick() {
   }
   if (R.lastEle != null && here.ele > R.lastEle) R.climbed += here.ele - R.lastEle;
   R.lastEle = here.ele;
-  const c = curCad(); R.crank += ((c || 0) / 60) * 2 * Math.PI * dt;
+  const c = curCad();
   const sec = Math.floor(R.time);
   if (moving && sec !== R.lastRec) {
     R.lastRec = sec;
@@ -525,6 +552,7 @@ function zoneOf(Z, frac) { for (let i = 0; i < Z.length; i++) if (frac < Z[i][0]
 
 function draw() {
   if (!R.on) return;
+  { const now = performance.now(), dtf = Math.min(0.1, (now - (R.lastF || now)) / 1000); R.lastF = now; const c = R.paused ? 0 : (curCad() || 0); R.cadS += (c - R.cadS) * Math.min(1, dtf * 4); R.crank += R.cadS / 60 * 2 * Math.PI * dtf; }
   const b = R.b, p = R.p;
   // numbers
   const g = R.grade || 0;
@@ -534,7 +562,7 @@ function draw() {
   const ahead = routeAt(b, Math.min(b.length, R.x + 500)).ele - (R.ele || 0);
   const dist = Math.min(500, b.length - R.x);
   setText('gNext', dist > 10 ? fmt(ahead / dist * 100) + ' % · ' + (ahead >= 0 ? '↑ ' : '↓ ') + Math.abs(Math.round(ahead)) + ' m' : 'cilj');
-  const P = Math.round(R.pAvg);
+  const P = Math.round(R.pDisp);
   setText('mP', String(P));
   const pf = P / p.ftp, pz = zoneOf(PZ, pf);
   setText('pzN', P > 0 ? PZ[pz][1] : ''); $('pzN').style.color = PZ[pz][2];
@@ -566,7 +594,7 @@ function draw() {
   // next km strip
   const strip = [];
   for (let i = 0; i < 5; i++) {
-    const a = R.x + i * 200, z = Math.min(b.length, a + 200);
+    const a = R.x + i * 100, z = Math.min(b.length, a + 100);
     if (z - a < 5) { strip.push('<div style="background:#2c343e;color:#9aa4ae">–</div>'); continue; }
     const gg = (routeAt(b, z).ele - routeAt(b, a).ele) / (z - a);
     strip.push(`<div style="background:${gradeColor(gg)}">${fmt(gg * 100, 0)} %</div>`);
@@ -699,6 +727,18 @@ function drawSide() {
     const mx = GX(back + (k + 1) * 50);
     x.strokeStyle = 'rgba(125,135,146,.35)'; x.lineWidth = 1; x.setLineDash([3, 4]); x.beginPath(); x.moveTo(mx, Y(ez) + 10); x.lineTo(mx, H - 22); x.stroke(); x.setLineDash([]);
     x.fillStyle = '#9aa4ae'; x.font = '12px Inter, sans-serif'; x.textAlign = mx > W - 28 ? 'right' : 'center'; x.fillText((k + 1) * 50 + ' m', mx > W - 28 ? W - 2 : mx, H - 6);
+  }
+  // wind streaks: more and longer the faster you ride
+  const kmh = R.paused ? 0 : R.v * (R.k || 1) * 3.6, nW = Math.max(0, Math.min(46, Math.round((kmh - 6) * 1.4)));
+  if (nW) {
+    const tt = performance.now() / 1000, len = 18 + kmh * 2.2;
+    x.lineCap = 'round';
+    for (let i = 0; i < nW; i++) {
+      const sp = (0.6 + hsh(i + 3) * 0.8) * (kmh * 9 + 40), y0 = 14 + hsh(i + 17) * (H - 70);
+      const px = W + 60 - ((tt * sp + hsh(i) * W * 3) % (W + 160));
+      x.strokeStyle = `rgba(220,232,245,${(0.06 + hsh(i + 7) * 0.16) * Math.min(1, kmh / 30)})`; x.lineWidth = 1 + hsh(i + 11) * 1.2;
+      x.beginPath(); x.moveTo(px, y0); x.lineTo(px + len * (0.6 + hsh(i + 5) * 0.8), y0); x.stroke();
+    }
   }
   // finish banner
   const fm = b.length - x0;
@@ -913,7 +953,7 @@ const FLAT = (() => {
   const n = 1001, lat = [], lon = [], ele = [], R0 = 10000 / (2 * Math.PI);
   for (let i = 0; i < n; i++) { const a = i / (n - 1) * 2 * Math.PI; lat.push(46 + R0 * Math.sin(a) / 111320); lon.push(14.5 + R0 * (1 - Math.cos(a)) / (111320 * Math.cos(46 * Math.PI / 180))); ele.push(300 + Math.sin(a * 6) * 1.5); }
   const s = { step: 10, lat, lon, ele, time: [] };
-  return { r: { id: null, name: 'Ravna cesta', file: '', s }, b: finishRoute(s, 80) };
+  return { r: { id: null, name: 'Ravna cesta', file: '', s }, b: finishRoute(s, 2) };
 })();
 
 /* editor */
@@ -1121,6 +1161,53 @@ function drawWorkout() {
   x.fillStyle = '#fff'; x.fillRect(X(R.wt) - 1, 0, 2, H);
 }
 
+/* ---------------- resume (prekinjena vožnja) ---------------- */
+const RK = (pid) => 'resume.' + pid;
+const REC_K = ['t', 'ele', 'd', 'p', 'hr', 'cad', 'v', 'bal', 'tg', 'wt'];
+function saveResume(force) {
+  if (!R.on || R.time < (force ? 1 : 5)) return;
+  const d = { routeId: R.route.id, rev: R.rev, startX: R.startX, woId: R.wo ? R.wo.id : null, woInt: R.woInt, x: R.x, dist: R.dist, time: R.time, kj: R.kj, climbed: R.climbed, wt: R.wt,
+    startDate: R.startDate, hrSum: R.hrSum, hrN: R.hrN, pSum: R.pSum, pN: R.pN, cmpPm: R.cmpPm, cmpTr: R.cmpTr, cmpT: R.cmpT, savedAt: Date.now(),
+    name: R.wo ? R.wo.name : R.route.name + (R.rev ? ' (obratno)' : ''), len: R.wo ? R.wo.total : R.b.length,
+    rec: R.rec.map((q) => REC_K.map((k) => (q[k] == null ? null : typeof q[k] === 'number' ? +q[k].toFixed(k === 'v' || k === 'wt' ? 2 : k === 't' ? 0 : 1) : q[k]))) };
+  try { localStorage.setItem('trz.' + RK(R.p.id), JSON.stringify(d)); R.savedT = performance.now(); } catch (e) { console.warn('shranjevanje prekinjene vožnje', e); }
+}
+function clearResume(pid) { try { localStorage.removeItem('trz.' + RK(pid)); } catch (e) { } }
+function renderResume() {
+  const p = prof(), d = LS.get(RK(p.id), null), box = $('resumeBox');
+  if (!d) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  const prog = d.woId ? Math.round(d.wt / d.len * 100) + ' % vadbe' : fmt(d.x / 1000) + ' od ' + fmt(d.len / 1000) + ' km';
+  box.innerHTML = `<span><b>Nedokončana vožnja:</b> ${esc(d.name)} · ${prog} · ${hms3(d.time)} · prekinjeno ${ago(d.savedAt)}</span><span class="row"><button id="resGo" class="btn primary">Nadaljuj vožnjo</button><button id="resSave" class="btn">Shrani v arhiv</button><button id="resDel" class="btn danger">Zavrzi</button></span>`;
+  $('resGo').addEventListener('click', () => resumeRide(d, false));
+  $('resSave').addEventListener('click', () => resumeRide(d, true));
+  $('resDel').addEventListener('click', () => { const b = $('resDel'); if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Res zavrzi?'; return; } clearResume(p.id); renderResume(); });
+}
+function resumeRide(d, saveOnly) {
+  const r = d.routeId ? routeById(d.routeId) : FLAT.r;
+  if (!r) { toast('Pot te vožnje je bila izbrisana.'); return; }
+  const b = d.routeId ? getBuilt(r, d.rev) : FLAT.b;
+  let wo = null;
+  if (d.woId) { const w = woById(d.woId); if (!w) { toast('Vadba te vožnje je bila izbrisana.'); return; } wo = Object.assign({ id: w.id, name: w.name, test: w.test }, woExpand(w.b)); }
+  startRide(r, b, wo, { startX: d.startX, rev: d.rev });
+  Object.assign(R, { x: d.x, dist: d.dist || 0, time: d.time, kj: d.kj, climbed: d.climbed, wt: d.wt || 0, woInt: d.woInt || 1, startDate: d.startDate, hrSum: d.hrSum, hrN: d.hrN, pSum: d.pSum, pN: d.pN, cmpPm: d.cmpPm || 0, cmpTr: d.cmpTr || 0, cmpT: d.cmpT || 0, segIdx: -1,
+    rec: d.rec.map((a) => { const q = {}; REC_K.forEach((k, i) => { q[k] = a[i]; }); return q; }), lastRec: Math.floor(d.time) });
+  $('woInt').textContent = Math.round(R.woInt * 100) + ' %';
+  if (saveOnly) { finish(false); return; }
+  R.paused = true; $('pause').textContent = 'Nadaljuj';
+  toast('Vožnja je na pavzi. Ko si pripravljen, klikni »Nadaljuj«.', 5000);
+}
+$('end').addEventListener('click', () => { if (R.on) $('endDlg').showModal(); });
+$('endBack').addEventListener('click', () => $('endDlg').close());
+$('endSave').addEventListener('click', () => { $('endDlg').close(); finish(false); });
+$('endLater').addEventListener('click', () => {
+  $('endDlg').close(); saveResume(true);
+  R.on = false; clearInterval(R.iv);
+  if (BT.tr.ctrl) { lastSent = null; lastSentT = 0; R.ctl = 'sim'; sendGrade(0); }
+  try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { }
+  renderAll(); showView('setup'); toast('Vožnja je shranjena. Nadaljuješ jo na zaslonu Nova vožnja.', 5000);
+});
+
 /* ---------------- ride analysis ---------------- */
 const DUR = [[5, '5 s'], [60, '1 min'], [300, '5 min'], [1200, '20 min'], [3600, '60 min']];
 function bestAvg(p, w) {
@@ -1157,14 +1244,14 @@ function analyze(rec, p, time, dist, climbed, kj) {
 
 async function finish(complete) {
   if (!R.on) return;
-  R.on = false; clearInterval(R.iv);
-  if (BT.tr.ctrl) { lastSent = null; lastSentT = 0; sendGrade(0); }
+  R.on = false; clearInterval(R.iv); clearResume(R.p.id);
+  if (BT.tr.ctrl) { lastSent = null; lastSentT = 0; R.ctl = 'sim'; sendGrade(0); }
   try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { }
   const p = R.p, r = R.route;
   const prev = bestFor(r.id, p.id);
   const wo = R.wo;
   const cmp = R.cmpT > 60 ? { pm: R.cmpPm / R.cmpT, tr: R.cmpTr / R.cmpT, t: R.cmpT } : null;
-  const ride = Object.assign({ id: 'x' + Date.now(), cmp, routeId: r.id, routeName: wo ? wo.name + (r.id ? ' · ' + r.name : '') : r.name, pid: p.id, date: R.startDate, complete: wo ? false : complete, wo: wo ? { id: wo.id, name: wo.name, done: complete } : null }, analyze(R.rec, p, R.time, R.wo ? R.dist : R.x, R.climbed, R.kj));
+  const ride = Object.assign({ id: 'x' + Date.now(), cmp, routeId: r.id, routeName: wo ? wo.name + (r.id ? ' · ' + r.name : '') : r.name, pid: p.id, date: R.startDate, complete: wo || R.rev || R.startX > 0 ? false : complete, rev: R.rev, startX: R.startX, wo: wo ? { id: wo.id, name: wo.name, done: complete } : null }, analyze(R.rec, p, R.time, R.wo ? R.dist : R.x, R.climbed, R.kj));
   R.lastRide = ride;
   if (R.time > 30) { await dbPut('rides', ride); S.rides.push(ride); }
   $('sumT').textContent = complete ? 'Bravo, ' + p.name + '!' : (wo ? 'Vadba končana' : 'Vožnja končana');
@@ -1213,7 +1300,7 @@ ${tp}
   document.body.appendChild(a); a.click(); a.remove();
   toast('TCX shranjen v Prenose. Na Stravi ga naloži in označi kot »Virtual Ride«.', 6000);
 }
-window.addEventListener('beforeunload', (e) => { if (R.on) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (R.on) { saveResume(true); e.preventDefault(); e.returnValue = ''; } });
 
 /* ---------------- power curve & FTP estimate ---------------- */
 const CDUR = [5, 15, 30, 60, 120, 180, 300, 480, 600, 900, 1200, 1800, 2700, 3600];

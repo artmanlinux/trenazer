@@ -21,6 +21,7 @@
 <!-- ===================== PRED VOŽNJO ===================== -->
 <section id="setup" class="view">
   <header><h1>Nova vožnja</h1><div class="sub">Poveži naprave in izberi pot</div></header>
+  <div id="resumeBox" class="note hidden" style="align-items:center;justify-content:space-between;flex-wrap:wrap;border:2px solid var(--acc)"></div>
   <div class="setup-grid">
     <section class="card">
       <div class="row between"><h2 id="pTitle">Tvoji podatki</h2><span class="sub" style="font-size:13px">Shranjeno na tem računalniku</span></div>
@@ -52,6 +53,8 @@
         <input id="str" class="range" type="range" min="0" max="100" step="5" aria-label="Jakost naklona">
         <span class="sub" style="font-size:13px">Koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.</span>
       </div>
+      <div class="row between"><span>Prikaz moči</span><div class="seg" id="pwinSeg"><button data-v="0">Trenutno</button><button data-v="1">1 s</button><button data-v="2">2 s</button><button data-v="3">3 s</button></div></div>
+      <div class="row between"><span>Glajenje naklona</span><div class="seg" id="smSeg"><button data-v="0">Malo</button><button data-v="1">Srednje</button><button data-v="2">Močno</button></div></div>
       <label class="row" style="font-size:15px;color:#c9d1d9;margin-top:auto"><input id="demo" type="checkbox" style="width:20px;height:20px;accent-color:var(--acc)"> Testni način brez naprav (moč nastaviš z drsnikom)</label>
     </section>
 
@@ -173,7 +176,7 @@
       <div id="demoBox" class="demo hidden"><span>Moč</span><input id="demoP" type="range" min="0" max="600" step="5" value="200" aria-label="Testna moč"><b id="demoV">200 W</b></div>
       <span id="pTr" class="pill">Trenažer</span>
       <span id="pRider" class="pill"></span>
-      <span class="pill">Jakost <b id="pStr" style="color:var(--acc);margin-left:4px"></b></span>
+      <span class="row" id="strCtl" style="gap:4px;background:#1a1f26;border-radius:12px;padding:4px"><button id="strMinus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Manj naklona">−</button><span style="font-size:14px;padding:0 6px;white-space:nowrap">Jakost <b id="pStr" style="color:var(--acc)"></b></span><button id="strPlus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Več naklona">+</button></span>
       <span id="woCtl" class="row hidden" style="gap:8px"><span id="ergPill" class="pill ok">ERG</span>
         <span class="row" style="gap:4px;background:#1a1f26;border-radius:12px;padding:4px"><button id="woMinus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Lažje za 5 %">−</button><span style="font-size:14px;padding:0 6px;white-space:nowrap">Težavnost <b id="woInt" style="color:var(--acc)">100 %</b></span><button id="woPlus" class="btn" style="width:40px;height:36px;padding:0" aria-label="Težje za 5 %">+</button></span>
         <button id="woMode" class="btn">Način naklona</button><button id="woSkip" class="btn">Preskoči interval</button></span>
@@ -221,11 +224,20 @@
     <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Pogled od strani · naslednjih 200 m</span><span class="sub" style="font-size:13px" id="svNote"></span></div><canvas id="side" aria-label="Pogled od strani"></canvas></div>
     <div class="wide hidden" id="woCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Potek vadbe</span><span class="sub" style="font-size:13px" id="woNote"></span></div><canvas id="wog" aria-label="Potek vadbe"></canvas></div>
     <div class="wide" id="profCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
-      <div class="row"><span style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednji kilometer</span><div class="ahead" id="ahead" style="flex:1"></div></div>
+      <div class="row"><span id="svAhead" style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednjih 500 m</span><div class="ahead" id="ahead" style="flex:1"></div></div>
     </div>
   </div>
 </section>
 
+<dialog id="endDlg">
+  <h1 style="font-size:32px">Končaj vožnjo?</h1>
+  <div class="sub" style="margin-top:6px">Če moraš samo za nekaj časa stran, izberi »Prekini«. Vožnjo boš lahko nadaljeval točno tam, kjer si ostal, tudi po zaprtju programa.</div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px">
+    <button id="endSave" class="btn primary big">Končaj in shrani v arhiv</button>
+    <button id="endLater" class="btn big">Prekini · nadaljujem pozneje</button>
+    <button id="endBack" class="btn">Nazaj na vožnjo</button>
+  </div>
+</dialog>
 <dialog id="sumDlg">
   <h1 id="sumT">Vožnja končana</h1>
   <div class="sub" id="sumS"></div>

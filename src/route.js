@@ -39,11 +39,16 @@ function resamplePoints(pts, STEP) {
 }
 
 // Smooth elevation and compute grades. s = output of resamplePoints.
-function finishRoute(s, WIN) {
-  const STEP = s.step, n = s.ele.length, raw = s.ele;
-  const half = Math.max(1, Math.round(WIN / STEP / 2));
-  const ma = (src) => {
-    const out = new Float64Array(n);
+// lvl: 0 = malo (mediana 50 m + povprečje 30 m), 1 = srednje (70 m + 60 m), 2 = močno (2 × 80 m)
+function finishRoute(s, lvl) {
+  const STEP = s.step, n = s.ele.length;
+  if (lvl == null || lvl > 2) lvl = 0;
+  // 1) odstrani nemogoče skoke višine (več kot 25 % na 10 m)
+  const raw = new Float64Array(n); raw[0] = s.ele[0];
+  for (let i = 1; i < n; i++) { const dz = s.ele[i] - s.ele[i - 1], lim = 0.25 * STEP; raw[i] = raw[i - 1] + Math.max(-lim, Math.min(lim, dz)); }
+  const med = (src, k) => { const o = new Float64Array(n), h = k >> 1, w = []; for (let i = 0; i < n; i++) { w.length = 0; for (let j = Math.max(0, i - h); j <= Math.min(n - 1, i + h); j++) w.push(src[j]); w.sort((x, y) => x - y); o[i] = w[w.length >> 1]; } return o; };
+  const ma = (src, WIN) => {
+    const half = Math.max(1, Math.round(WIN / STEP / 2)), out = new Float64Array(n);
     let sum = 0, lo = 0, hi = -1;
     for (let i = 0; i < n; i++) {
       const L = Math.max(0, i - half), H = Math.min(n - 1, i + half);
@@ -53,7 +58,7 @@ function finishRoute(s, WIN) {
     }
     return out;
   };
-  const ele = ma(ma(raw));
+  const ele = lvl === 2 ? ma(ma(raw, 80), 80) : lvl === 1 ? ma(med(raw, 7), 60) : ma(med(raw, 5), 30);
   const grade = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
@@ -69,7 +74,8 @@ function finishRoute(s, WIN) {
   return { step: STEP, n, length: (n - 1) * STEP, lat: s.lat, lon: s.lon, ele, grade, time: s.time, ascent: up, descent: down, maxGrade: maxG, minEle: minE, maxEle: maxE };
 }
 
-function buildRoute(pts, opts = {}) { return finishRoute(resamplePoints(pts, opts.step || 10), opts.smooth || 80); }
+function buildRoute(pts, opts = {}) { return finishRoute(resamplePoints(pts, opts.step || 10), opts.lvl != null ? opts.lvl : 2); }
+function reverseSamples(s) { return { step: s.step, lat: s.lat.slice().reverse(), lon: s.lon.slice().reverse(), ele: s.ele.slice().reverse(), time: [] }; }
 
 function routeAt(r, x) {
   const f = Math.max(0, Math.min(r.n - 1.000001, x / r.step));
@@ -105,4 +111,4 @@ function stepSpeed(v, P, grade, mass, dt, rho) {
   return nv;
 }
 
-if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints, finishRoute, routeAt, haversine, stepSpeed };
+if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints, finishRoute, reverseSamples, routeAt, haversine, stepSpeed };

@@ -20,7 +20,11 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - merilec kadence (Bluetooth senzor hitrosti/kadence);
   - merilec srčnega utripa.
 - **Izbira vira** moči (merilec moči ali trenažer) in kadence (merilec kadence, merilec moči ali trenažer). Če izbrani vir ne pošilja podatkov, program samodejno uporabi drugega.
-- **Jakost naklona** (0–100 %): koliko naklona čuti trenažer. Hitrost se vedno računa iz pravega naklona.
+- **Jakost naklona** (0–150 %): koliko naklona čuti trenažer; med vožnjo jo spreminjaš z gumboma −/+ ali s puščicama gor/dol. Hitrost se vedno računa iz pravega naklona.
+- **Glajenje naklona** (malo, srednje, močno) in samodejno odstranjevanje nemogočih skokov višine.
+- **Smer in začetek poti:** pot lahko voziš obratno in začneš pri poljubnem kilometru.
+- **Prikaz moči:** trenutno ali povprečje 1, 2 ali 3 sekund.
+- **Prekini in nadaljuj pozneje:** vožnja ali vadba se sproti shranjuje in jo nadaljuješ tam, kjer si ostal, tudi po zaprtju programa.
 - **Hitrost v programu** (60–120 %, za vsakega kolesarja posebej): popravek, če se hitrost zdi previsoka ali prenizka. Privzeto 85 %.
 - **Zaslon vožnje:**
   - naklon zdaj in naprej;
