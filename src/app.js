@@ -440,7 +440,7 @@ $('start').addEventListener('click', () => { const r = routeById(S.set.routeId);
 function startRide(r, built, wo) {
   const p = prof();
   Object.assign(R, { on: true, paused: false, route: r, b: built, p, mass: p.kg + p.bike, x: 0, v: 0, time: 0, kj: 0, rec: [], pHist: [], pAvg: 0, hrSum: 0, hrN: 0, pSum: 0, pN: 0, crank: 0, startDate: Date.now(), lastRec: -1, maxEle: 0, climbed: 0, lastEle: null,
-    wo, wt: 0, woInt: 1, woSim: false, dist: 0, corr: 0, ergLast: null, ergT: 0, segIdx: -1, lastCorrT: 0 });
+    cmpH: [], cmpPm: 0, cmpTr: 0, cmpT: 0, wo, wt: 0, woInt: 1, woSim: false, dist: 0, corr: 0, ergLast: null, ergT: 0, segIdx: -1, lastCorrT: 0 });
   $('rName').textContent = wo ? wo.name : r.name;
   $('rMeta').textContent = wo ? (r.id ? 'Po poti: ' + r.name : 'Ravna cesta') + ' · ' + hms(wo.total) + ' · TSS ' + woStats(wo.segs, p.ftp).tss : fmt(R.b.length / 1000) + ' km · ↑ ' + thou(R.b.ascent) + ' m · ' + r.file;
   $('pRider').textContent = p.name + ' · ' + fmt(p.kg, p.kg % 1 ? 1 : 0) + ' kg · FTP ' + p.ftp + ' W';
@@ -472,6 +472,10 @@ function tick() {
   if (R.wo && !R.paused) woStep(dt);
   let P = Math.max(0, curPower() || 0);
   if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
+  if (BT.pm.connected && BT.tr.connected && fresh(BT.pm.tP) && fresh(BT.tr.tP) && !R.paused) {
+    R.cmpH.push([BT.pm.power, BT.tr.power]); if (R.cmpH.length > 300) R.cmpH.shift();
+    if (BT.pm.power > 30 || BT.tr.power > 30) { R.cmpPm += BT.pm.power * dt; R.cmpTr += BT.tr.power * dt; R.cmpT += dt; }
+  } else if (R.cmpH.length) R.cmpH = [];
   R.pHist.push(P); if (R.pHist.length > 30) R.pHist.shift();
   R.pAvg = R.pHist.reduce((a, b) => a + b, 0) / R.pHist.length;
   const here = routeAt(R.b, R.x);
@@ -536,6 +540,13 @@ function draw() {
   setText('pzN', P > 0 ? PZ[pz][1] : ''); $('pzN').style.color = PZ[pz][2];
   $('pzB').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', P > 0 && i === pz));
   setText('mPs', Math.round(pf * 100) + ' % FTP · ' + fmt(P / p.kg) + ' W/kg' + (BT.pm.connected && BT.pm.bal != null && S.set.srcP === 'pm' ? ' · L/D ' + Math.round(BT.pm.bal) + '/' + Math.round(100 - BT.pm.bal) : ''));
+  const ce = $('mPc');
+  if (R.cmpH.length > 20) {
+    const a = R.cmpH.reduce((u, q) => u + q[0], 0) / R.cmpH.length, t = R.cmpH.reduce((u, q) => u + q[1], 0) / R.cmpH.length;
+    const d = a > 20 ? (t - a) / a * 100 : 0, tot = R.cmpT > 30 ? (R.cmpTr - R.cmpPm) / R.cmpPm * 100 : null;
+    ce.classList.remove('hidden');
+    ce.innerHTML = `Merilec ${Math.round(a)} W · trenažer ${Math.round(t)} W · <b style="color:${Math.abs(d) <= 3 ? '#3ddc84' : '#ffb23d'}">${d > 0 ? '+' : ''}${fmt(d, 0)} %</b>${tot != null ? ' <span style="color:#7d8792">(vožnja ' + (tot > 0 ? '+' : '') + fmt(tot, 1) + ' %)</span>' : ''}`;
+  } else ce.classList.add('hidden');
   const h = curHr(), hm = hrMax(p);
   setText('mH', h ? String(h) : '–');
   const hz = h ? zoneOf(HZ, h / hm) : -1;
@@ -1152,7 +1163,8 @@ async function finish(complete) {
   const p = R.p, r = R.route;
   const prev = bestFor(r.id, p.id);
   const wo = R.wo;
-  const ride = Object.assign({ id: 'x' + Date.now(), routeId: r.id, routeName: wo ? wo.name + (r.id ? ' · ' + r.name : '') : r.name, pid: p.id, date: R.startDate, complete: wo ? false : complete, wo: wo ? { id: wo.id, name: wo.name, done: complete } : null }, analyze(R.rec, p, R.time, R.wo ? R.dist : R.x, R.climbed, R.kj));
+  const cmp = R.cmpT > 60 ? { pm: R.cmpPm / R.cmpT, tr: R.cmpTr / R.cmpT, t: R.cmpT } : null;
+  const ride = Object.assign({ id: 'x' + Date.now(), cmp, routeId: r.id, routeName: wo ? wo.name + (r.id ? ' · ' + r.name : '') : r.name, pid: p.id, date: R.startDate, complete: wo ? false : complete, wo: wo ? { id: wo.id, name: wo.name, done: complete } : null }, analyze(R.rec, p, R.time, R.wo ? R.dist : R.x, R.climbed, R.kj));
   R.lastRide = ride;
   if (R.time > 30) { await dbPut('rides', ride); S.rides.push(ride); }
   $('sumT').textContent = complete ? 'Bravo, ' + p.name + '!' : (wo ? 'Vadba končana' : 'Vožnja končana');
@@ -1172,6 +1184,10 @@ async function finish(complete) {
     if (wo.test === 'ramp') { const b1 = bestAvg(pw, 60); if (b1) ftpRes = Math.round(0.75 * b1); }
     if (ftpRes) { $('sumBest').innerHTML = `Rezultat testa: <b>FTP ${ftpRes} W</b> (${fmt(ftpRes / p.kg, 2)} W/kg). Prej nastavljen: ${p.ftp} W. <button class="btn primary" id="sumFtp2" style="margin-left:8px">Nastavi FTP na ${ftpRes} W</button>`; $('sumFtp2').addEventListener('click', () => { setFtp(p, ftpRes); $('sumFtp2').replaceWith('✓ posodobljeno'); }); }
     else if (wo.test) $('sumBest').innerHTML += ' Test ni bil opravljen dovolj dolgo za izračun FTP.';
+  }
+  if (cmp) {
+    const d = (cmp.tr - cmp.pm) / cmp.pm * 100;
+    $('sumBest').innerHTML += `<div style="margin-top:8px">Primerjava moči (${hmin(cmp.t)}): merilec povprečno <b>${Math.round(cmp.pm)} W</b>, trenažer <b>${Math.round(cmp.tr)} W</b>. Trenažer kaže <b>${fmt(Math.abs(d), 1)} % ${d < 0 ? 'manj' : 'več'}</b>${Math.abs(d) <= 3 ? ', kar je v mejah natančnosti obeh naprav.' : '. Za realne vate izberi merilec moči kot vir ali umeri trenažer.'}</div>`;
   }
   $('sumTcx').disabled = R.rec.length < 2;
   $('sumDlg').showModal();
@@ -1348,7 +1364,7 @@ function openRide(id) {
   $('rdT').textContent = (x.wo ? x.routeName : r ? r.name : x.routeName) || 'Vožnja';
   $('rdS').textContent = dLong(x.date) + ' ob ' + new Date(x.date).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }) + ' · ' + prof().name + (x.complete ? ' · cela pot' : '') + (x.ftp ? ' · FTP takrat ' + x.ftp + ' W' : '');
   const st = [['Čas', hms3(x.time)], ['Razdalja', fmt(x.dist / 1000) + ' km'], ['Vzpon', thou(x.climbed || 0) + ' m'], ['Povp. hitrost', fmt((x.avgSpd || x.dist / x.time) * 3.6) + ' km/h'], ['Povp. moč', Math.round(x.avgP || 0) + ' W'], ['Norm. moč', x.np ? Math.round(x.np) + ' W' : '–'], ['Maks. moč', x.maxP ? x.maxP + ' W' : '–'],
-    ['IF', x.ifac ? fmt(x.ifac, 2) : '–'], ['TSS', x.tss != null ? Math.round(x.tss) : '–'], ['Povp. utrip', x.avgHr ? Math.round(x.avgHr) : '–'], ['Maks. utrip', x.maxHr || '–'], ['Povp. kadenca', x.avgCad ? Math.round(x.avgCad) : '–'], ['L/D', x.bal != null ? Math.round(x.bal) + '/' + Math.round(100 - x.bal) : '–'], ['Kalorije', thou(x.kj || 0)]];
+    ['IF', x.ifac ? fmt(x.ifac, 2) : '–'], ['TSS', x.tss != null ? Math.round(x.tss) : '–'], ['Povp. utrip', x.avgHr ? Math.round(x.avgHr) : '–'], ['Maks. utrip', x.maxHr || '–'], ['Povp. kadenca', x.avgCad ? Math.round(x.avgCad) : '–'], ['L/D', x.bal != null ? Math.round(x.bal) + '/' + Math.round(100 - x.bal) : '–'], ['Trenažer / merilec', x.cmp ? (x.cmp.tr >= x.cmp.pm ? '+' : '') + fmt((x.cmp.tr - x.cmp.pm) / x.cmp.pm * 100, 1) + ' %' : '–'], ['Kalorije', thou(x.kj || 0)]];
   $('rdStats').innerHTML = st.map((a) => `<div><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
   const s = x.s;
   if (s && s.p.length > 2) {
