@@ -59,6 +59,20 @@ const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who
 const saveSet = () => LS.set('settings', S.set);
 const routeById = (id) => S.routes.find((r) => r.id === id);
 const built = new Map();
+function ascFrom(b, xm) { // vzpon od razdalje xm do cilja
+  if (!b._suf) { const a = new Float64Array(b.n); for (let i = b.n - 2; i >= 0; i--) a[i] = a[i + 1] + Math.max(0, b.ele[i + 1] - b.ele[i]); b._suf = a; }
+  const i = Math.max(0, Math.min(b.n - 1, Math.floor(xm / b.step)));
+  return b._suf[i];
+}
+function mapPath(b, W, H, pad) {
+  let a = Infinity, z = -Infinity, lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < b.n; i++) { a = Math.min(a, b.lat[i]); z = Math.max(z, b.lat[i]); lo = Math.min(lo, b.lon[i]); hi = Math.max(hi, b.lon[i]); }
+  const k = Math.cos((a + z) / 2 * Math.PI / 180), sx = (hi - lo) * k || 1e-6, sy = (z - a) || 1e-6, sc = Math.min((W - 2 * pad) / sx, (H - 2 * pad) / sy);
+  const ox = (W - sx * sc) / 2, oy = (H - sy * sc) / 2, f = (la, ln) => [ox + (ln - lo) * k * sc, H - oy - (la - a) * sc];
+  const st = Math.max(1, Math.floor(b.n / 300)); let d = '';
+  for (let i = 0; i < b.n; i += st) { const p = f(b.lat[i], b.lon[i]); d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }
+  return { d, f };
+}
 function getBuilt(r, rev) { const k = r.id + '|' + (rev ? 1 : 0) + '|' + S.set.smooth; if (!built.has(k)) built.set(k, finishRoute(rev ? reverseSamples(r.s) : r.s, S.set.smooth)); return built.get(k); }
 function bestFor(routeId, pid) {
   const xs = S.rides.filter((x) => x.routeId === routeId && x.pid === pid && x.complete);
@@ -164,14 +178,29 @@ function renderRouteSel() {
   const b = getBuilt(r, S.set.rev), best = bestFor(r.id, prof().id), maxKm = Math.max(0, Math.floor((b.length - 200) / 100) / 10);
   if (S.set.startKm > maxKm) S.set.startKm = 0;
   const sx = S.set.startKm * 1000;
+  const mp = mapPath(b, 120, 80, 6), fin = mp.f(b.lat[b.n - 1], b.lon[b.n - 1]);
   $('rSel').innerHTML = `<div class="nm">${esc(r.name)}${S.set.rev ? ' <span style="font-size:.6em;color:var(--acc)">obratno</span>' : ''}</div><div class="sub" style="font-size:13px">${esc(r.file)}</div>
-    <div style="position:relative"><svg class="mini" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="${profilePath(b, 400, 80)}" fill="#ffc93c" opacity=".85"/></svg>${sx ? `<div style="position:absolute;top:0;bottom:0;left:0;width:${(sx / b.length * 100).toFixed(1)}%;background:rgba(13,16,20,.7);border-right:2px solid #fff"></div>` : ''}</div>
-    <div class="stats3"><div><small>Dolžina</small><b>${fmt((b.length - sx) / 1000)} km</b></div><div><small>Vzpon</small><b>↑ ${thou(b.ascent)} m</b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
+    <div style="display:flex;gap:10px;align-items:stretch">
+      <svg viewBox="0 0 120 80" style="width:120px;height:80px;flex:none;background:var(--bg);border-radius:8px" aria-label="Obris poti z začetno točko"><path d="${mp.d}" fill="none" stroke="#ffc93c" stroke-width="3" stroke-linejoin="round"/><path id="spDone" d="" fill="none" stroke="#ffc93c" stroke-width="3" stroke-linejoin="round"/><circle cx="${fin[0].toFixed(1)}" cy="${fin[1].toFixed(1)}" r="4" fill="#e5484d"/><circle id="spDot" r="5" fill="#fff" stroke="#15110a" stroke-width="2"/></svg>
+      <div style="position:relative;flex:1"><svg class="mini" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="${profilePath(b, 400, 80)}" fill="#ffc93c" opacity=".85"/></svg><div id="spShade" style="position:absolute;top:0;bottom:0;left:0;background:rgba(13,16,20,.72);border-right:2px solid #fff"></div><span id="spLab" style="position:absolute;top:2px;font-size:12px;color:#fff;white-space:nowrap"></span></div>
+    </div>
+    <div class="stats3"><div><small>Do cilja</small><b id="spKm"></b></div><div><small>Vzpon do cilja</small><b id="spUp"></b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
     <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
-    <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)">${S.set.startKm ? fmt(S.set.startKm) + ' km' : 'začetku'}</b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
+    <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)"></b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
     <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`;
+  const preview = () => {
+    const km = S.set.startKm, xm = km * 1000, pos = routeAt(b, xm), pt = mp.f(pos.lat, pos.lon), frac = xm / b.length;
+    $('spDot').setAttribute('cx', pt[0].toFixed(1)); $('spDot').setAttribute('cy', pt[1].toFixed(1));
+    let d = ''; const st = Math.max(1, Math.floor(b.n / 300)); for (let i = 0; i * b.step <= xm; i += st) { const q = mp.f(b.lat[i], b.lon[i]); d += (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); }
+    $('spDone').setAttribute('d', xm > 0 ? d : ''); $('spDone').setAttribute('stroke', '#3a4450');
+    $('spShade').style.width = (frac * 100).toFixed(2) + '%'; $('spShade').style.display = xm > 0 ? 'block' : 'none';
+    const lab = $('spLab'); lab.textContent = xm > 0 ? fmt(km) + ' km · ' + thou(pos.ele) + ' m' : ''; lab.style.left = frac > 0.6 ? '' : 'calc(' + (frac * 100).toFixed(1) + '% + 6px)'; lab.style.right = frac > 0.6 ? 'calc(' + ((1 - frac) * 100).toFixed(1) + '% + 6px)' : '';
+    $('spKm').textContent = fmt((b.length - xm) / 1000) + ' km'; $('spUp').textContent = '↑ ' + thou(ascFrom(b, xm)) + ' m';
+    $('skV').textContent = km ? fmt(km) + ' km' : 'začetku';
+  };
+  preview();
   $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
-  $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; $('skV').textContent = S.set.startKm ? fmt(S.set.startKm) + ' km' : 'začetku'; });
+  $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; preview(); });
   $('sk').addEventListener('change', () => { saveSet(); renderRouteSel(); });
   updateStart();
 }
@@ -587,7 +616,7 @@ function draw() {
   setText('mCs', c == null ? 'Ni podatka' : 'Iz: ' + ({ cd: 'merilca kadence', pm: 'merilca moči', tr: 'trenažerja' }[cadSource()] || 'testnega načina'));
   setText('sT', hms3(R.time));
   setText('sD', fmt((R.wo ? R.dist : R.x) / 1000)); setText('sDt', R.wo ? 'km' : '/ ' + fmt(b.length / 1000) + ' km');
-  setText('sE', thou(R.ele || 0)); setText('sEu', 'm · ↑ ' + thou(R.climbed) + ' m');
+  setText('sE', thou(R.ele || 0)); setText('sEu', R.wo ? 'm · ↑ ' + thou(R.climbed) + ' m' : 'm · ↑ ' + thou(R.climbed) + ' · še ' + thou(ascFrom(b, R.x)) + ' m');
   setText('sK', thou(R.kj));
   const vAvg = R.time > 30 ? R.x / R.time : R.v * (R.k || 1);
   setText('pPct', R.wo ? Math.round(R.wt / R.wo.total * 100) + ' % vadbe · še ' + hms(R.wo.total - R.wt) : Math.round(R.x / b.length * 100) + ' %' + (vAvg > 0.5 ? ' · še ≈ ' + hms(Math.round((b.length - R.x) / vAvg)) : ''));
@@ -762,6 +791,19 @@ function drawRider(x, px, py, ang, crank, s, dist, grade) {
   x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(2 * s, 1, 46 * s, 4 * s, 0, 0, 7); x.fill();
   x.scale(s, s); x.rotate(sway * 0.3);
   x.lineCap = x.lineJoin = 'round';
+  // veter za kolesarjem: črte, ki šibajo nazaj od čelade, hrbta, nog in koles
+  const kmh = R.paused ? 0 : R.v * (R.k || 1) * 3.6;
+  if (kmh > 8) {
+    const tt = performance.now() / 1000, str = Math.min(1, (kmh - 8) / 30), L = 20 + kmh * 2.6;
+    const src = [[22, -97], [10, -86], [-2, -76], [-14, -62], [-20, -45], [-50, -30], [-30, -8], [14, -50]];
+    for (let i = 0; i < src.length; i++) {
+      const [ox, oy] = src[i], ph = tt * (6 + i) + i * 1.7, len = L * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(ph * 0.7)));
+      const wob = Math.sin(ph) * (2 + kmh / 12), cut = ((tt * (1.5 + kmh / 15) + i * 0.37) % 1);
+      x.strokeStyle = `rgba(225,236,248,${(0.18 + 0.3 * str) * (1 - cut * 0.6)})`; x.lineWidth = 1.4 + (i % 3 === 0 ? 0.8 : 0);
+      x.beginPath(); x.moveTo(ox - 4 - cut * 10, oy);
+      x.quadraticCurveTo(ox - len * 0.5, oy + wob, ox - len, oy - wob * 0.6); x.stroke();
+    }
+  }
   const BB = [0, -20], hip = stand ? [6, -66] : [-8, -58], sh = stand ? [24, -86] : [20, -80], hands = [37, -60];
   const bob = stand ? Math.sin(crank * 2) * 1.5 : Math.sin(crank * 2) * 0.6;
   hip[1] += bob; sh[1] += bob;
