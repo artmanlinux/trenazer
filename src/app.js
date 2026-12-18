@@ -1,5 +1,6 @@
 'use strict';
 {
+const APP_VERSION = '__VERSION__';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1563,6 +1564,8 @@ $('rdDel').addEventListener('click', async () => {
 });
 
 /* ---------------- init ---------------- */
+$('appVer').textContent = APP_VERSION;
+document.title = 'Trenažer ' + APP_VERSION;
 (async () => {
   await openDB();
   S.routes = await dbAll('routes'); S.rides = await dbAll('rides');

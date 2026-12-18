@@ -65,7 +65,7 @@ Bluetooth v Chromu deluje samo na varni povezavi (**https**). Datoteka `docker-c
    - Windows: dvoklik → *Namesti potrdilo* → *Lokalni računalnik* → *Shrani vsa potrdila v naslednjo shrambo* → **Zaupanja vredni korenski overitelji potrdil** → *Dokončaj*;
    - zapri in ponovno odpri Chrome.
 
-Novo verzijo programa namestiš tako, da v mapi `www` zamenjaš `trenazer.html`. Podatki (poti, kolesarji, arhiv) so v brskalniku za vsak naslov posebej, zato jih je treba po prehodu z datoteke na NAS enkrat vnesti znova.
+Novo verzijo programa namestiš tako, da na NAS-u v mapi programa zamenjaš `trenazer.html` in v brskalniku pritisneš Ctrl + F5. Številka verzije je v programu pod **Nastavitve → O programu**. Podatki (poti, kolesarji, arhiv) so v brskalniku za vsak naslov posebej, zato jih je treba po prehodu z datoteke na NAS enkrat vnesti znova.
 
 ## Kje so podatki
 

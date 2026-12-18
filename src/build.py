@@ -1,5 +1,11 @@
 css=open('src/app.css').read(); body=open('src/body.html').read()
-js='\n'.join(open('src/'+f).read() for f in ['fit.js','route.js','app.js'])
+import subprocess, datetime
+try:
+    n=int(subprocess.run(['git','rev-list','--count','HEAD'],capture_output=True,text=True).stdout.strip())+1
+except Exception:
+    n=0
+ver='1.%d · %s' % (n, datetime.date.today().strftime('%-d. %-m. %Y'))
+js='\n'.join(open('src/'+f).read() for f in ['fit.js','route.js','app.js']).replace('__VERSION__',ver)
 html=f'''<!DOCTYPE html>
 <html lang="sl">
 <head>
