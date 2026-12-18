@@ -1,0 +1,41 @@
+# Trenažer na NAS-u (ZimaOS ali katerikoli Docker) z varno povezavo https.
+# Bluetooth v Chromu deluje samo prek https, zato program streže Caddy
+# z lastnim (lokalnim) certifikatom.
+#
+# Pred namestitvijo:
+#   1. Spodaj pri NAS_IP vpiši IP naslov svojega NAS-a.
+#   2. V mapo /DATA/AppData/trenazer/www na NAS-u skopiraj trenazer.html.
+# Program je potem na naslovu https://<NAS_IP>:8443
+
+name: trenazer
+services:
+  trenazer:
+    image: caddy:2
+    container_name: trenazer
+    restart: unless-stopped
+    ports:
+      - "8443:8443"
+    environment:
+      NAS_IP: "192.168.1.50"   # <-- spremeni v IP naslov svojega NAS-a
+    volumes:
+      - /DATA/AppData/trenazer/www:/srv:ro          # tukaj je trenazer.html (pozneje tudi videi)
+      - /DATA/AppData/trenazer/caddy-data:/data     # certifikati (root.crt za namestitev na računalnike)
+      - /DATA/AppData/trenazer/caddy-config:/config
+    command:
+      - sh
+      - -c
+      - |
+        cat > /etc/caddy/Caddyfile <<'EOF'
+        {
+          local_certs
+          skip_install_trust
+        }
+        https://{$$NAS_IP}:8443 {
+          tls internal
+          root * /srv
+          try_files {path} /trenazer.html
+          file_server
+          header Cache-Control "no-cache"
+        }
+        EOF
+        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -52,6 +52,21 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - po testu program izračuna FTP in ga ponudi v posodobitev.
 - **Testni način** brez naprav (moč z drsnikom; pri vadbah sledi cilju).
 
+## Namestitev na NAS (ZimaOS ali drug Docker)
+
+Bluetooth v Chromu deluje samo na varni povezavi (**https**). Datoteka `docker-compose.yml` zato zažene spletni strežnik **Caddy**, ki program streže prek https z lastnim certifikatom.
+
+1. Na NAS-u ustvari mapo `/DATA/AppData/trenazer/www` in vanjo skopiraj `trenazer.html`.
+2. V `docker-compose.yml` pri `NAS_IP` vpiši IP naslov NAS-a.
+3. Namesti kot aplikacijo po meri (ZimaOS: App Store → **+** → **Install a customized app**, uvozi `docker-compose.yml`).
+4. Odpri `https://<IP NAS-a>:8443`.
+5. **Na vsakem računalniku enkrat namesti certifikat**, da Chrome povezavi zaupa in dovoli Bluetooth:
+   - z NAS-a prenesi `/DATA/AppData/trenazer/caddy-data/caddy/pki/authorities/local/root.crt`;
+   - Windows: dvoklik → *Namesti potrdilo* → *Lokalni računalnik* → *Shrani vsa potrdila v naslednjo shrambo* → **Zaupanja vredni korenski overitelji potrdil** → *Dokončaj*;
+   - zapri in ponovno odpri Chrome.
+
+Novo verzijo programa namestiš tako, da v mapi `www` zamenjaš `trenazer.html`. Podatki (poti, kolesarji, arhiv) so v brskalniku za vsak naslov posebej, zato jih je treba po prehodu z datoteke na NAS enkrat vnesti znova.
+
 ## Kje so podatki
 
 Poti, kolesarji in arhiv se shranjujejo **samo v brskalniku na tvojem računalniku**, ne na GitHub. Če izbrišeš podatke brskalnika, se izbrišejo tudi ti.
