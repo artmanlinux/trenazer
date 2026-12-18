@@ -17,7 +17,7 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
 ## Kaj zna
 
 - **Več kolesarjev:** vsak ima svoje podatke (starost, teža, FTP, maks. utrip, teža kolesa) in svoj arhiv.
-- **Poti:** naloži FIT ali GPX datoteko. Poti so skupne za vse kolesarje, skupaj z najboljšimi časi.
+- **Poti:** naloži FIT ali GPX datoteko. Poti so skupne za vse kolesarje, skupaj z najboljšimi časi. Če GPX nima višin (npr. načrtovana pot), jih program prenese iz modela terena Open-Meteo (potrebuje internet).
 - **Naprave prek Bluetootha:**
   - trenažer s standardom FTMS (preizkušeno za Elite Suito-T): naklon, moč, kadenca;
   - merilec moči (npr. Magene P505): moč, kadenca, razmerje levo/desno;

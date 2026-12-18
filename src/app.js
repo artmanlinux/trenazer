@@ -212,27 +212,58 @@ function updateStart() {
 
 /* ---------------- loading routes ---------------- */
 function niceName(file) {
-  const base = file.replace(/\.(fit|gpx)$/i, '');
+  const base = file.replace(/\.(fit|gpx|xml)$/i, '');
   const m = base.match(/(Morning|Afternoon|Evening|Night|Lunch)_Ride-(\d{4})-(\d{2})-(\d{2})/i);
   if (m) { const w = { morning: 'Jutranja', afternoon: 'Popoldanska', evening: 'Večerna', night: 'Nočna', lunch: 'Opoldanska' }[m[1].toLowerCase()]; return w + ' vožnja ' + (+m[4]) + '. ' + (+m[3]) + '. ' + m[2]; }
   return base.replace(/^Karoo-/, '').replace(/[_-]+/g, ' ').trim() || 'Pot';
 }
+// GPX brez višin: višine dobimo iz javnega modela terena (Open-Meteo, 90 m), vsakih 100 m
+async function fillElevation(s) {
+  const n = s.lat.length, every = 10, idx = [];
+  for (let i = 0; i < n; i += every) idx.push(i);
+  if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+  const val = new Array(idx.length);
+  for (let k = 0; k < idx.length; k += 100) {
+    const part = idx.slice(k, k + 100);
+    const url = 'https://api.open-meteo.com/v1/elevation?latitude=' + part.map((i) => s.lat[i].toFixed(5)).join(',') + '&longitude=' + part.map((i) => s.lon[i].toFixed(5)).join(',');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('strežnik višin ni odgovoril (' + res.status + ')');
+    const j = await res.json();
+    if (!j.elevation || j.elevation.length !== part.length) throw new Error('nepričakovan odgovor strežnika višin');
+    j.elevation.forEach((e, q) => { val[k + q] = e; });
+  }
+  for (let q = 0; q < idx.length - 1; q++) {
+    const a = idx[q], b = idx[q + 1];
+    for (let i = a; i <= b; i++) s.ele[i] = +(val[q] + (val[q + 1] - val[q]) * (i - a) / Math.max(1, b - a)).toFixed(1);
+  }
+}
+function showLoadErr(msg) { $('loadErr').textContent = msg; toast(msg, 8000); }
 async function loadFiles(files) {
   $('loadErr').textContent = '';
   let last = null;
   for (const f of files) {
     try {
-      let pts;
-      if (/\.gpx$/i.test(f.name)) pts = parseGPX(await f.text());
-      else pts = parseFIT(await f.arrayBuffer()).records;
-      const s = resamplePoints(pts, 10);
-      const r = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), name: niceName(f.name), file: f.name, created: Date.now(), fav: false, s };
+      let pts, note = '';
+      if (/\.(gpx|xml)$/i.test(f.name)) pts = parseGPX(await f.text());
+      else if (/\.fit$/i.test(f.name)) pts = parseFIT(await f.arrayBuffer()).records;
+      else throw new Error('podprti sta samo FIT in GPX datoteki.');
+      const good = pts.filter((p) => p.lat != null && isFinite(p.lat) && p.lon != null && isFinite(p.lon));
+      if (good.length < 2) throw new Error('v datoteki ni GPS točk.');
+      const withEle = good.filter((p) => p.alt != null).length;
+      let s;
+      if (withEle < good.length * 0.5) {
+        s = resamplePoints(good.map((p) => Object.assign({}, p, { alt: 0 })), 10);
+        toast(f.name + ': v datoteki ni višin, prenašam jih iz modela terena …', 6000);
+        try { await fillElevation(s); note = 'višine iz modela terena (Open-Meteo)'; }
+        catch (e) { note = 'brez višin (ravna pot)'; showLoadErr(f.name + ': višin ni bilo mogoče prenesti (' + e.message + '). Pot je naložena kot ravna.'); }
+      } else s = resamplePoints(good, 10);
+      const r = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), name: niceName(f.name), file: f.name + (note ? ' · ' + note : ''), created: Date.now(), fav: false, s };
       const b = finishRoute(s, S.set.smooth);
       r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
       await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r;
-    } catch (e) { $('loadErr').textContent = f.name + ': ' + e.message; }
+    } catch (e) { showLoadErr(f.name + ': ' + e.message); }
   }
-  if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name); }
+  if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name + (/brez višin/.test(last.file) ? ' · višin ni bilo mogoče prenesti, zato je pot ravna' : /modela terena/.test(last.file) ? ' · višine iz modela terena' : ''), 8000); }
   renderRouteSel(); renderRoutes(); renderTrainList();
 }
 $('file').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });

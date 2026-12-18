@@ -89,13 +89,16 @@ function routeAt(r, x) {
 }
 
 function parseGPX(text) {
-  const doc = new DOMParser().parseFromString(text, 'application/xml');
-  let list = [...doc.getElementsByTagName('trkpt')];
-  if (!list.length) list = [...doc.getElementsByTagName('rtept')];
-  if (!list.length) throw new Error('V GPX datoteki ni točk poti.');
+  const doc = new DOMParser().parseFromString(text.replace(/^\uFEFF/, ''), 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('GPX datoteka je poškodovana ali ni v obliki XML.');
+  const tags = (el, name) => [...el.getElementsByTagNameNS('*', name)];
+  let list = tags(doc, 'trkpt');
+  if (!list.length) list = tags(doc, 'rtept');
+  if (!list.length) throw new Error('V GPX datoteki ni točk poti (trkpt ali rtept).');
   return list.map((n) => {
-    const e = n.getElementsByTagName('ele')[0], t = n.getElementsByTagName('time')[0];
-    return { lat: +n.getAttribute('lat'), lon: +n.getAttribute('lon'), alt: e ? +e.textContent : null, t: t ? Date.parse(t.textContent) / 1000 : null };
+    const e = tags(n, 'ele')[0], t = tags(n, 'time')[0];
+    const alt = e && e.textContent.trim() !== '' ? parseFloat(e.textContent) : null;
+    return { lat: parseFloat(n.getAttribute('lat')), lon: parseFloat(n.getAttribute('lon')), alt: isFinite(alt) ? alt : null, t: t ? Date.parse(t.textContent) / 1000 : null };
   });
 }
 
