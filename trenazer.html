@@ -695,7 +695,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.15 · 18. 12. 2026';
+const APP_VERSION = '1.16 · 18. 12. 2026';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -2291,6 +2291,7 @@ $('rdDel').addEventListener('click', async () => {
 
 /* ---------------- init ---------------- */
 $('appVer').textContent = APP_VERSION;
+{ const prev = LS.get('version', null); if (prev && prev !== APP_VERSION) setTimeout(() => toast('Program je posodobljen: ' + prev + ' → ' + APP_VERSION + '. Podatki so ostali.', 8000), 600); LS.set('version', APP_VERSION); }
 document.title = 'Trenažer ' + APP_VERSION;
 (async () => {
   await openDB();

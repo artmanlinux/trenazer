@@ -1596,6 +1596,7 @@ $('rdDel').addEventListener('click', async () => {
 
 /* ---------------- init ---------------- */
 $('appVer').textContent = APP_VERSION;
+{ const prev = LS.get('version', null); if (prev && prev !== APP_VERSION) setTimeout(() => toast('Program je posodobljen: ' + prev + ' → ' + APP_VERSION + '. Podatki so ostali.', 8000), 600); LS.set('version', APP_VERSION); }
 document.title = 'Trenažer ' + APP_VERSION;
 (async () => {
   await openDB();
