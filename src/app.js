@@ -29,16 +29,46 @@ function openDB() {
     } catch (e) { res(); }
   });
 }
-function dbAll(store) {
+/* ---------------- NAS (skupni podatki) ---------------- */
+const REMOTE = { on: false, fail: 0 };
+async function remoteInit() {
+  if (location.protocol === 'file:') return;
+  try { const r = await fetch('api/ping', { cache: 'no-store' }); if (r.ok) { const j = await r.json(); REMOTE.on = !!j.ok; } } catch (e) { }
+}
+async function rGet(p) { const r = await fetch('api/' + p, { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('NAS ' + r.status); return r.json(); }
+function remoteFail(e) { REMOTE.fail++; console.warn('NAS', e); if (REMOTE.fail === 1 || REMOTE.fail % 10 === 0) toast('Shranjevanje na NAS ni uspelo. Podatki so za zdaj shranjeni v tem brskalniku.', 6000); syncStatus(); }
+function rPut(p, obj) { if (!REMOTE.on) return Promise.resolve(); return fetch('api/' + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).then((r) => { if (!r.ok) throw new Error('NAS ' + r.status); REMOTE.fail = 0; }).catch(remoteFail); }
+function rDel(p) { if (!REMOTE.on) return Promise.resolve(); return fetch('api/' + p, { method: 'DELETE' }).then((r) => { if (!r.ok) throw new Error('NAS ' + r.status); }).catch(remoteFail); }
+function syncStatus() { const el = document.getElementById('syncSt'); if (!el) return; el.innerHTML = REMOTE.on ? (REMOTE.fail ? '<span style="color:#ffb23d">● NAS trenutno ni dosegljiv – podatki se shranjujejo v tem brskalniku</span>' : '<span style="color:#7ee2a0">● Podatki se shranjujejo na NAS in so skupni vsem računalnikom</span>') : '● Podatki so shranjeni samo v tem brskalniku (program ni odprt z NAS-a)'; }
+// ob zagonu: NAS je glavni vir; lokalne podatke naložimo nanj samo prvič (preselitev)
+async function dbAll(store) {
+  const local = await dbAllLocal(store);
+  if (!REMOTE.on) return local;
+  let srv;
+  try { srv = await rGet('col/' + store); } catch (e) { remoteFail(e); return local; }
+  srv = srv || [];
+  const mk = 'migrated.' + store, ids = new Set(srv.map((x) => x.id));
+  if (!LS.get(mk, false)) { const up = local.filter((x) => !ids.has(x.id)); for (const x of up) await rPut('col/' + store + '/' + encodeURIComponent(x.id), x); srv = srv.concat(up); LS.set(mk, true); if (up.length) toast('Na NAS preneseno: ' + up.length + (store === 'routes' ? ' poti' : ' voženj') + ' iz tega brskalnika.', 5000); }
+  if (store === 'routes') for (const x of srv) dbPutLocal(store, x);
+  return srv;
+}
+async function ensureFull(x) {
+  if (!x._partial || !REMOTE.on) return x;
+  try { const f = await rGet('col/rides/' + encodeURIComponent(x.id)); if (f && f.s) { x.s = f.s; delete x._partial; } } catch (e) { remoteFail(e); }
+  return x;
+}
+function dbAllLocal(store) {
   if (!idb) return Promise.resolve([...mem[store].values()]);
   return new Promise((res) => { const q = idb.transaction(store).objectStore(store).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
 }
-function dbPut(store, v) {
+function dbPut(store, v) { rPut('col/' + store + '/' + encodeURIComponent(v.id), v); return dbPutLocal(store, v); }
+function dbPutLocal(store, v) {
   mem[store].set(v.id, v);
   if (!idb) return Promise.resolve();
   return new Promise((res) => { const t = idb.transaction(store, 'readwrite'); t.objectStore(store).put(v); t.oncomplete = res; t.onerror = res; });
 }
-function dbDel(store, id) {
+function dbDel(store, id) { rDel('col/' + store + '/' + encodeURIComponent(id)); return dbDelLocal(store, id); }
+function dbDelLocal(store, id) {
   mem[store].delete(id);
   if (!idb) return Promise.resolve();
   return new Promise((res) => { const t = idb.transaction(store, 'readwrite'); t.objectStore(store).delete(id); t.oncomplete = res; t.onerror = res; });
@@ -56,7 +86,8 @@ const hrMax = (p) => p.hr || (220 - p.age);
 const spdOf = (p) => (p.spd != null ? p.spd : 100);
 // popravek: prvi preizkus je pokazal, da je hitrost ~15 % previsoka
 for (const p of S.profiles) if (p.spd == null) p.spd = 85;
-const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who); };
+const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who); rPut('kv/profiles', S.profiles); };
+function setMyWorkouts(list) { LS.set('workouts', list); rPut('kv/workouts', list); }
 const saveSet = () => LS.set('settings', S.set);
 const routeById = (id) => S.routes.find((r) => r.id === id);
 const built = new Map();
@@ -1050,8 +1081,8 @@ function renderLibWorkouts() {
     <button id="lwUse" class="btn big">Izberi za vadbo →</button>
     ${w.mine ? '' : '<div class="sub" style="font-size:13px">Vgrajenih vadb ni mogoče spremeniti, lahko pa narediš svojo kopijo.</div>'}`;
   $('lwEdit').addEventListener('click', () => openEditor(w, !w.mine));
-  $('lwDup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(w)); c.id = 'c' + Date.now(); c.name = w.name + ' (kopija)'; c.cat = w.mine ? w.cat : 'Moje'; delete c.mine; LS.set('workouts', myWorkouts().concat([c])); S.lwsel = c.id; S.lwcat = 0; renderLibWorkouts(); renderWorkouts(); toast('Vadba podvojena.'); });
-  if ($('lwDel')) $('lwDel').addEventListener('click', () => { const bt = $('lwDel'); if (!bt.dataset.armed) { bt.dataset.armed = 1; bt.textContent = 'Res izbriši?'; return; } LS.set('workouts', myWorkouts().filter((x) => x.id !== w.id)); S.lwsel = 'b-2x20'; if (S.wsel === w.id) S.wsel = 'b-2x20'; renderLibWorkouts(); renderWorkouts(); toast('Vadba izbrisana.'); });
+  $('lwDup').addEventListener('click', () => { const c = JSON.parse(JSON.stringify(w)); c.id = 'c' + Date.now(); c.name = w.name + ' (kopija)'; c.cat = w.mine ? w.cat : 'Moje'; delete c.mine; setMyWorkouts(myWorkouts().concat([c])); S.lwsel = c.id; S.lwcat = 0; renderLibWorkouts(); renderWorkouts(); toast('Vadba podvojena.'); });
+  if ($('lwDel')) $('lwDel').addEventListener('click', () => { const bt = $('lwDel'); if (!bt.dataset.armed) { bt.dataset.armed = 1; bt.textContent = 'Res izbriši?'; return; } setMyWorkouts(myWorkouts().filter((x) => x.id !== w.id)); S.lwsel = 'b-2x20'; if (S.wsel === w.id) S.wsel = 'b-2x20'; renderLibWorkouts(); renderWorkouts(); toast('Vadba izbrisana.'); });
   $('lwUse').addEventListener('click', () => { S.wsel = w.id; S.wcat = 0; renderWorkouts(); setTrMode('wo'); showView('train'); });
 }
 $('lwCats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.lwcat = +b.dataset.i; renderLibWorkouts(); });
@@ -1144,7 +1175,7 @@ $('weSave').addEventListener('click', () => {
   we.name = $('weName').value.trim() || we.name;
   const list = myWorkouts(), w = { id: we.id || 'c' + Date.now(), name: we.name, cat: we.cat, desc: we.desc, b: we.b };
   const i = list.findIndex((x) => x.id === w.id); if (i >= 0) list[i] = w; else list.push(w);
-  LS.set('workouts', list); S.wsel = S.lwsel = w.id; S.wcat = S.lwcat = WCATS.indexOf(w.cat) > 0 ? WCATS.indexOf(w.cat) : 0; toast('Vadba shranjena.'); closeEditor();
+  setMyWorkouts(list); S.wsel = S.lwsel = w.id; S.wcat = S.lwcat = WCATS.indexOf(w.cat) > 0 ? WCATS.indexOf(w.cat) : 0; toast('Vadba shranjena.'); closeEditor();
 });
 
 /* import .zwo / .erg / .mrc */
@@ -1192,7 +1223,7 @@ $('woImp').addEventListener('change', async (e) => {
       if (!w.b.length) throw new Error('Vadba je prazna.');
       const list = myWorkouts(); const id = 'c' + Date.now() + n;
       list.push({ id, name: w.name || f.name.replace(/\.\w+$/, ''), cat: 'Moje', desc: w.desc || 'Uvoženo iz ' + f.name, b: w.b });
-      LS.set('workouts', list); S.wsel = id; n++;
+      setMyWorkouts(list); S.wsel = id; n++;
     } catch (err) { toast(f.name + ': ' + err.message, 6000); }
   }
   e.target.value = '';
@@ -1348,7 +1379,7 @@ function analyze(rec, p, time, dist, climbed, kj) {
     maxP: P.length ? Math.max(...P) : 0, avgHr: hrs.length ? hrs.reduce((a, b) => a + b, 0) / hrs.length : null, maxHr: hrs.length ? Math.max(...hrs) : null,
     avgCad: cads.length ? cads.reduce((a, b) => a + b, 0) / cads.length : null, avgSpd: time ? dist / time : 0,
     bal: bals.length ? bals.reduce((a, b) => a + b, 0) / bals.length : null,
-    best, pz, hz, ftp, hrmax: hm, kg: p.kg,
+    best, pz, hz, ftp, hrmax: hm, kg: p.kg, curve: (() => { const c = {}; for (const t of CDUR) { const v = bestAvg(P, t); if (v != null) c[t] = Math.round(v); } return c; })(),
     s: { p: P, hr: H, cad: rec.map((q) => q.cad || 0), v: rec.map((q) => Math.round(q.v * 100)), d: rec.map((q) => Math.round(q.d)), ele: rec.map((q) => Math.round(q.ele * 10)) }
   };
 }
@@ -1392,7 +1423,8 @@ async function finish(complete) {
 }
 $('sumClose').addEventListener('click', () => { $('sumDlg').close(); renderAll(); showView('archive'); });
 $('sumTcx').addEventListener('click', () => exportTCX(R.lastRide));
-function exportTCX(ride) {
+async function exportTCX(ride) {
+  await ensureFull(ride);
   const s = ride.s; if (!s || s.p.length < 2) { toast('Ta vožnja nima zapisanih podatkov za izvoz.'); return; }
   const route = routeById(ride.routeId), b = route ? getBuilt(route) : null, iso = (t) => new Date(t).toISOString();
   const step = ride.time / s.p.length;
@@ -1418,6 +1450,7 @@ const CDUR = [5, 15, 30, 60, 120, 180, 300, 480, 600, 900, 1200, 1800, 2700, 360
 const durLab = (t) => t < 60 ? t + ' s' : t < 3600 ? (t / 60) + ' min' : (t / 3600) + ' h';
 function curveOf(x) {
   if (x._c) return x._c;
+  if (x.curve && !(x.s && x.s.p)) { Object.defineProperty(x, '_c', { value: x.curve, enumerable: false, writable: true }); return x.curve; }
   const c = {};
   if (x.s && x.s.p && x.s.p.length) { for (const t of CDUR) { const v = bestAvg(x.s.p, t); if (v != null) c[t] = v; } }
   else if (x.best) for (const k in x.best) c[k] = x.best[k];
@@ -1555,8 +1588,9 @@ $('aRoutes').addEventListener('click', (e) => { const r = e.target.closest('[dat
 $('aTable').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openRide(tr.dataset.id); });
 $('aTable').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') openRide(tr.dataset.id); });
 
-function openRide(id) {
+async function openRide(id) {
   const x = S.rides.find((q) => q.id === id); if (!x) return;
+  await ensureFull(x);
   S.openRide = x;
   const r = routeById(x.routeId);
   $('rdT').textContent = (x.wo ? x.routeName : r ? r.name : x.routeName) || 'Vožnja';
@@ -1600,6 +1634,20 @@ $('appVer').textContent = APP_VERSION;
 document.title = 'Trenažer ' + APP_VERSION;
 (async () => {
   await openDB();
+  await remoteInit();
+  if (REMOTE.on) {
+    try {
+      const pr = await rGet('kv/profiles');
+      if (pr && pr.length) { const ids = new Set(pr.map((p) => p.id)); if (!LS.get('migrated.profiles', false)) { const add = S.profiles.filter((p) => !ids.has(p.id) && !(p.id === 'p1' && p.name === 'Jaz')); if (add.length) { pr.push(...add); rPut('kv/profiles', pr); } } S.profiles = pr; LS.set('profiles', pr); }
+      else rPut('kv/profiles', S.profiles);
+      LS.set('migrated.profiles', true);
+      const wk = await rGet('kv/workouts');
+      if (wk) { if (!LS.get('migrated.workouts', false)) { const ids = new Set(wk.map((w) => w.id)); const add = myWorkouts().filter((w) => !ids.has(w.id)); if (add.length) { wk.push(...add); rPut('kv/workouts', wk); } } LS.set('workouts', wk); }
+      else if (myWorkouts().length) rPut('kv/workouts', myWorkouts());
+      LS.set('migrated.workouts', true);
+    } catch (e) { remoteFail(e); }
+  }
+  syncStatus();
   S.routes = await dbAll('routes'); S.rides = await dbAll('rides');
   if (!routeById(S.set.routeId)) S.set.routeId = S.routes[0] ? S.routes[0].id : null;
   if (!S.profiles.find((p) => p.id === S.who)) S.who = S.profiles[0].id;

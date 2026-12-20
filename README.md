@@ -54,22 +54,21 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
 
 ## Namestitev na NAS (ZimaOS ali drug Docker)
 
-Bluetooth v Chromu deluje samo na varni povezavi (**https**). Datoteka `docker-compose.yml` zato zažene spletni strežnik **Caddy**, ki program streže prek https z lastnim certifikatom.
+Na NAS-u tečeta dva kontejnerja (`docker-compose.yml`):
+- **trenazer-app** (Node.js, `server.js`): streže program in shranjuje podatke družine (kolesarji, poti, vadbe, arhiv) v mapo na NAS-u, zato so enaki na vseh računalnikih;
+- **trenazer-https** (Caddy): doda varno povezavo **https**, brez katere Chrome ne dovoli Bluetootha.
 
-1. Na NAS-u ustvari mapo `/DATA/AppData/trenazer/www` in vanjo skopiraj `trenazer.html`.
-2. V `docker-compose.yml` pri `NAS_IP` vpiši IP naslov NAS-a.
-3. Namesti kot aplikacijo po meri (ZimaOS: App Store → **+** → **Install a customized app**, uvozi `docker-compose.yml`).
-4. Odpri `https://<IP NAS-a>:8443`.
-5. **Na vsakem računalniku enkrat namesti certifikat**, da Chrome povezavi zaupa in dovoli Bluetooth:
-   - z NAS-a prenesi `/DATA/AppData/trenazer/caddy-data/caddy/pki/authorities/local/root.crt`;
-   - Windows: dvoklik → *Namesti potrdilo* → *Lokalni računalnik* → *Shrani vsa potrdila v naslednjo shrambo* → **Zaupanja vredni korenski overitelji potrdil** → *Dokončaj*;
-   - zapri in ponovno odpri Chrome.
+1. Na NAS-u ustvari mapo `/DATA/AppData/trenazer-https/www` in vanjo skopiraj `trenazer.html` in `server.js`.
+2. V `docker-compose.yml` zamenjaj `192.168.1.50` z IP naslovom NAS-a (trikrat).
+3. Namesti kot aplikacijo po meri (ZimaOS: App Store → **+** → **Install a customized app**).
+4. Odpri `https://<IP NAS-a>:9443`.
+5. **Na vsakem računalniku enkrat namesti certifikat**: z NAS-a prenesi `/DATA/AppData/trenazer-https/data/caddy/pki/authorities/local/root.crt`, ga dvoklikni → *Namesti potrdilo* → *Lokalni računalnik* → **Zaupanja vredni korenski overitelji potrdil**, nato `chrome://restart`.
 
-Novo verzijo programa namestiš tako, da na NAS-u v mapi programa zamenjaš `trenazer.html` in v brskalniku pritisneš Ctrl + F5. Številka verzije je v programu pod **Nastavitve → O programu**. Podatki (poti, kolesarji, arhiv) so v brskalniku za vsak naslov posebej, zato jih je treba po prehodu z datoteke na NAS enkrat vnesti znova.
+Nova verzija: v mapi `www` zamenjaš `trenazer.html` in pritisneš Ctrl + F5 (ob spremembi `server.js` še ponovno zaženeš `trenazer-app`). Podatki so v `/DATA/AppData/trenazer-https/podatki` (navadne JSON datoteke). V *Nastavitve → O programu* piše, ali se podatki shranjujejo na NAS.
 
 ## Kje so podatki
 
-Poti, kolesarji in arhiv se shranjujejo **samo v brskalniku na tvojem računalniku**, ne na GitHub. Če izbrišeš podatke brskalnika, se izbrišejo tudi ti.
+Če program odpreš z NAS-a (`server.js`), so podatki na NAS-u in skupni vsem računalnikom. Če ga odpreš kot datoteko, so samo v brskalniku tega računalnika. Na GitHub se podatki nikoli ne nalagajo.
 
 Datoteke voženj (`.fit`, `.gpx`, `.tcx`) so v `.gitignore`, da se po pomoti ne naložijo v repozitorij.
 

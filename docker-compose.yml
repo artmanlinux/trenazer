@@ -1,41 +1,34 @@
-# Trenažer na NAS-u (ZimaOS ali katerikoli Docker) z varno povezavo https.
-# Bluetooth v Chromu deluje samo prek https, zato program streže Caddy
-# z lastnim (lokalnim) certifikatom.
+# Trenažer na NAS-u s skupnimi podatki za vse računalnike.
+# Program: https://<IP NAS-a>:9443 — v datoteki zamenjaj 192.168.1.50 z IP naslovom NAS-a (3-krat)
 #
-# Pred namestitvijo:
-#   1. Spodaj pri NAS_IP vpiši IP naslov svojega NAS-a.
-#   2. V mapo /DATA/AppData/trenazer/www na NAS-u skopiraj trenazer.html.
-# Program je potem na naslovu https://<NAS_IP>:8443
-
-name: trenazer
+# Pred namestitvijo v mapo /DATA/AppData/trenazer-https/www naloži:
+#   - trenazer.html  (program)
+#   - server.js      (strežnik, ki shranjuje podatke)
+# Podatki družine se shranjujejo v /DATA/AppData/trenazer-https/podatki
+name: trenazer-https
 services:
-  trenazer:
-    image: caddy:2
-    container_name: trenazer
+  trenazer-app:
+    image: node:22-alpine
+    container_name: trenazer-app
     restart: unless-stopped
-    ports:
-      - "8443:8443"
     environment:
-      NAS_IP: "192.168.1.50"   # <-- spremeni v IP naslov svojega NAS-a
+      WWW: /srv
+      DATA: /data
+      PORT: "8080"
     volumes:
-      - /DATA/AppData/trenazer/www:/srv:ro          # tukaj je trenazer.html (pozneje tudi videi)
-      - /DATA/AppData/trenazer/caddy-data:/data     # certifikati (root.crt za namestitev na računalnike)
-      - /DATA/AppData/trenazer/caddy-config:/config
-    command:
-      - sh
-      - -c
-      - |
-        cat > /etc/caddy/Caddyfile <<'EOF'
-        {
-          local_certs
-          skip_install_trust
-        }
-        https://{$$NAS_IP}:8443 {
-          tls internal
-          root * /srv
-          try_files {path} /trenazer.html
-          file_server
-          header Cache-Control "no-cache"
-        }
-        EOF
-        exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+      - /DATA/AppData/trenazer-https/www:/srv:ro
+      - /DATA/AppData/trenazer-https/podatki:/data
+    command: ["node", "/srv/server.js"]
+
+  trenazer-https:
+    image: caddy:2
+    container_name: trenazer-https
+    restart: unless-stopped
+    depends_on:
+      - trenazer-app
+    ports:
+      - "9443:9443"
+    volumes:
+      - /DATA/AppData/trenazer-https/data:/data      # certifikati (root.crt) – ostanejo isti
+      - /DATA/AppData/trenazer-https/config:/config
+    command: ["sh", "-c", "printf '{\\n  default_sni 192.168.1.50\\n  local_certs\\n  skip_install_trust\\n}\\nhttps://192.168.1.50:9443 {\\n  tls internal\\n  request_body {\\n    max_size 100MB\\n  }\\n  reverse_proxy trenazer-app:8080\\n}\\n' > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
