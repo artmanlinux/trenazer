@@ -37,9 +37,45 @@ async function remoteInit() {
 }
 async function rGet(p) { const r = await fetch('api/' + p, { cache: 'no-store' }); if (r.status === 404) return null; if (!r.ok) throw new Error('NAS ' + r.status); return r.json(); }
 function remoteFail(e) { REMOTE.fail++; console.warn('NAS', e); if (REMOTE.fail === 1 || REMOTE.fail % 10 === 0) toast('Shranjevanje na NAS ni uspelo. Podatki so za zdaj shranjeni v tem brskalniku.', 6000); syncStatus(); }
-function rPut(p, obj) { if (!REMOTE.on) return Promise.resolve(); return fetch('api/' + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }).then((r) => { if (!r.ok) throw new Error('NAS ' + r.status); REMOTE.fail = 0; }).catch(remoteFail); }
-function rDel(p) { if (!REMOTE.on) return Promise.resolve(); return fetch('api/' + p, { method: 'DELETE' }).then((r) => { if (!r.ok) throw new Error('NAS ' + r.status); }).catch(remoteFail); }
-function syncStatus() { const el = document.getElementById('syncSt'); if (!el) return; el.innerHTML = REMOTE.on ? (REMOTE.fail ? '<span style="color:#ffb23d">● NAS trenutno ni dosegljiv – podatki se shranjujejo v tem brskalniku</span>' : '<span style="color:#7ee2a0">● Podatki se shranjujejo na NAS in so skupni vsem računalnikom</span>') : '● Podatki so shranjeni samo v tem brskalniku (program ni odprt z NAS-a)'; }
+// čakalna vrsta sprememb, ki jih NAS ni sprejel (shranjena v brskalniku, telo se prebere ob ponovnem pošiljanju)
+const outbox = () => LS.get('outbox', []);
+function queue(op) { const q = outbox().filter((o) => o.path !== op.path); q.push(op); LS.set('outbox', q); syncStatus(); }
+function unqueue(path) { const q = outbox(); const n = q.filter((o) => o.path !== path); if (n.length !== q.length) { LS.set('outbox', n); syncStatus(); } }
+async function sendPut(p, obj) { const r = await fetch('api/' + p, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }); if (!r.ok) throw new Error('NAS ' + r.status); }
+async function sendDel(p) { const r = await fetch('api/' + p, { method: 'DELETE' }); if (!r.ok) throw new Error('NAS ' + r.status); }
+function rPut(p, obj, src) {
+  if (!REMOTE.on) return Promise.resolve();
+  return sendPut(p, obj).then(() => { REMOTE.fail = 0; unqueue(p); syncStatus(); }).catch((e) => { queue({ path: p, m: 'PUT', src: src || null }); remoteFail(e); });
+}
+function rDel(p) {
+  if (!REMOTE.on) return Promise.resolve();
+  return sendDel(p).then(() => { REMOTE.fail = 0; unqueue(p); syncStatus(); }).catch((e) => { queue({ path: p, m: 'DEL' }); remoteFail(e); });
+}
+// ponovno pošlji vse, kar čaka; telo vzemi iz lokalne kopije
+async function flushOutbox() {
+  if (!REMOTE.on || REMOTE.flushing) return;
+  const q = outbox(); if (!q.length) return;
+  REMOTE.flushing = true; let done = 0;
+  try {
+    for (const o of q) {
+      if (o.m === 'DEL') await sendDel(o.path);
+      else {
+        let body;
+        if (o.src && o.src.ls) body = LS.get(o.src.ls, null);
+        else if (o.src && o.src.store) body = (await dbAllLocal(o.src.store)).find((x) => x.id === o.src.id);
+        if (body === undefined) { unqueue(o.path); continue; }
+        await sendPut(o.path, body);
+      }
+      unqueue(o.path); done++;
+    }
+    REMOTE.fail = 0;
+    if (done) toast('NAS je spet dosegljiv: vse čakajoče spremembe (' + done + ') so shranjene na NAS.', 5000);
+  } catch (e) { REMOTE.fail = Math.max(1, REMOTE.fail); }
+  REMOTE.flushing = false; syncStatus();
+}
+setInterval(() => { if (outbox().length) flushOutbox(); }, 20000);
+window.addEventListener('online', () => flushOutbox());
+function syncStatus() { const el = document.getElementById('syncSt'); if (!el) return; const n = outbox().length; el.innerHTML = REMOTE.on ? (REMOTE.fail || n ? '<span style="color:#ffb23d">● NAS trenutno ni dosegljiv – ' + n + ' ' + (n === 1 ? 'sprememba čaka' : n === 2 ? 'spremembi čakata' : n < 5 ? 'spremembe čakajo' : 'sprememb čaka') + ' v tem brskalniku in ' + (n === 1 ? 'bo poslana' : n === 2 ? 'bosta poslani' : n < 5 ? 'bodo poslane' : 'bo poslanih') + ' samodejno</span>' : '<span style="color:#7ee2a0">● Podatki se shranjujejo na NAS in so skupni vsem računalnikom</span>') : '● Podatki so shranjeni samo v tem brskalniku (program ni odprt z NAS-a)'; }
 // ob zagonu: NAS je glavni vir; lokalne podatke naložimo nanj samo prvič (preselitev)
 async function dbAll(store) {
   const local = await dbAllLocal(store);
@@ -61,7 +97,7 @@ function dbAllLocal(store) {
   if (!idb) return Promise.resolve([...mem[store].values()]);
   return new Promise((res) => { const q = idb.transaction(store).objectStore(store).getAll(); q.onsuccess = () => res(q.result); q.onerror = () => res([]); });
 }
-function dbPut(store, v) { rPut('col/' + store + '/' + encodeURIComponent(v.id), v); return dbPutLocal(store, v); }
+function dbPut(store, v) { const pr = dbPutLocal(store, v); rPut('col/' + store + '/' + encodeURIComponent(v.id), v, { store, id: v.id }); return pr; }
 function dbPutLocal(store, v) {
   mem[store].set(v.id, v);
   if (!idb) return Promise.resolve();
@@ -86,9 +122,9 @@ const hrMax = (p) => p.hr || (220 - p.age);
 const spdOf = (p) => (p.spd != null ? p.spd : 100);
 // popravek: prvi preizkus je pokazal, da je hitrost ~15 % previsoka
 for (const p of S.profiles) if (p.spd == null) p.spd = 85;
-const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who); rPut('kv/profiles', S.profiles); };
-function setMyWorkouts(list) { LS.set('workouts', list); rPut('kv/workouts', list); }
-const saveSet = () => LS.set('settings', S.set);
+const saveProfiles = () => { LS.set('profiles', S.profiles); LS.set('who', S.who); rPut('kv/profiles', S.profiles, { ls: 'profiles' }); };
+function setMyWorkouts(list) { LS.set('workouts', list); rPut('kv/workouts', list, { ls: 'workouts' }); }
+const saveSet = () => { LS.set('settings', S.set); clearTimeout(saveSet.h); saveSet.h = setTimeout(() => rPut('kv/settings', S.set, { ls: 'settings' }), 800); };
 const routeById = (id) => S.routes.find((r) => r.id === id);
 const built = new Map();
 function ascFrom(b, xm) { // vzpon od razdalje xm do cilja
@@ -1313,8 +1349,9 @@ function saveResume(force) {
     name: R.wo ? R.wo.name : R.route.name + (R.rev ? ' (obratno)' : ''), len: R.wo ? R.wo.total : R.b.length,
     rec: R.rec.map((q) => REC_K.map((k) => (q[k] == null ? null : typeof q[k] === 'number' ? +q[k].toFixed(k === 'v' || k === 'wt' ? 2 : k === 't' ? 0 : 1) : q[k]))) };
   try { localStorage.setItem('trz.' + RK(R.p.id), JSON.stringify(d)); R.savedT = performance.now(); } catch (e) { console.warn('shranjevanje prekinjene vožnje', e); }
+  if (force || performance.now() - (R.savedRT || 0) > 15000) { R.savedRT = performance.now(); rPut('kv/' + RK(R.p.id), d, { ls: RK(R.p.id) }); }
 }
-function clearResume(pid) { try { localStorage.removeItem('trz.' + RK(pid)); } catch (e) { } }
+function clearResume(pid) { try { localStorage.removeItem('trz.' + RK(pid)); } catch (e) { } rPut('kv/' + RK(pid), null, { ls: RK(pid) }); }
 function renderResume() {
   const p = prof(), d = LS.get(RK(p.id), null), box = $('resumeBox');
   if (!d) { box.classList.add('hidden'); return; }
@@ -1635,8 +1672,11 @@ document.title = 'Trenažer ' + APP_VERSION;
 (async () => {
   await openDB();
   await remoteInit();
+  if (REMOTE.on) await flushOutbox();
   if (REMOTE.on) {
     try {
+      const st = await rGet('kv/settings');
+      if (st) { Object.assign(S.set, st); LS.set('settings', S.set); } else rPut('kv/settings', S.set, { ls: 'settings' });
       const pr = await rGet('kv/profiles');
       if (pr && pr.length) { const ids = new Set(pr.map((p) => p.id)); if (!LS.get('migrated.profiles', false)) { const add = S.profiles.filter((p) => !ids.has(p.id) && !(p.id === 'p1' && p.name === 'Jaz')); if (add.length) { pr.push(...add); rPut('kv/profiles', pr); } } S.profiles = pr; LS.set('profiles', pr); }
       else rPut('kv/profiles', S.profiles);
@@ -1645,6 +1685,7 @@ document.title = 'Trenažer ' + APP_VERSION;
       if (wk) { if (!LS.get('migrated.workouts', false)) { const ids = new Set(wk.map((w) => w.id)); const add = myWorkouts().filter((w) => !ids.has(w.id)); if (add.length) { wk.push(...add); rPut('kv/workouts', wk); } } LS.set('workouts', wk); }
       else if (myWorkouts().length) rPut('kv/workouts', myWorkouts());
       LS.set('migrated.workouts', true);
+      for (const p of S.profiles) { const d = await rGet('kv/' + RK(p.id)); if (d) LS.set(RK(p.id), d); else { try { localStorage.removeItem('trz.' + RK(p.id)); } catch (e) { } } }
     } catch (e) { remoteFail(e); }
   }
   syncStatus();
@@ -1654,5 +1695,5 @@ document.title = 'Trenažer ' + APP_VERSION;
   renderAll(); renderWho(); showView('who');
   if (!idb) toast('Shranjevanje v tem brskalniku ne deluje: poti in vožnje bodo pozabljene ob zaprtju.', 6000);
 })();
-window.__T = { S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView };
+window.__T = { S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE };
 }

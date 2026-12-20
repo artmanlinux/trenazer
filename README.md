@@ -68,7 +68,7 @@ Nova verzija: v mapi `www` zamenjaš `trenazer.html` in pritisneš Ctrl + F5 (ob
 
 ## Kje so podatki
 
-Če program odpreš z NAS-a (`server.js`), so podatki na NAS-u in skupni vsem računalnikom. Če ga odpreš kot datoteko, so samo v brskalniku tega računalnika. Na GitHub se podatki nikoli ne nalagajo.
+Če program odpreš z NAS-a (`server.js`), so vsi podatki na NAS-u in skupni vsem računalnikom: kolesarji, poti, vadbe, vožnje, nastavitve in nedokončane vožnje. Brskalnik hrani le kopijo za primer, ko NAS ni dosegljiv; vadiš lahko nemoteno, spremembe pa se samodejno pošljejo na NAS, ko je spet dosegljiv. Če ga odpreš kot datoteko, so samo v brskalniku tega računalnika. Na GitHub se podatki nikoli ne nalagajo.
 
 Datoteke voženj (`.fit`, `.gpx`, `.tcx`) so v `.gitignore`, da se po pomoti ne naložijo v repozitorij.
 
