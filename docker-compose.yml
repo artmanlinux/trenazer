@@ -1,5 +1,6 @@
 # Trenažer na NAS-u s skupnimi podatki za vse računalnike.
-# Program: https://<IP NAS-a>:9443 — v datoteki zamenjaj 192.168.1.50 z IP naslovom NAS-a (3-krat)
+# V datoteki zamenjaj 192.168.1.50 z IP naslovom svojega NAS-a (3-krat).
+# Program: https://192.168.1.50:9443  (isti naslov in isti certifikat kot doslej)
 #
 # Pred namestitvijo v mapo /DATA/AppData/trenazer-https/www naloži:
 #   - trenazer.html  (program)
@@ -18,6 +19,8 @@ services:
     volumes:
       - /DATA/AppData/trenazer-https/www:/srv:ro
       - /DATA/AppData/trenazer-https/podatki:/data
+    ports:
+      - "8086:8080"                                  # strežnik s podatki (Caddy se poveže sem)
     command: ["node", "/srv/server.js"]
 
   trenazer-https:
@@ -31,4 +34,4 @@ services:
     volumes:
       - /DATA/AppData/trenazer-https/data:/data      # certifikati (root.crt) – ostanejo isti
       - /DATA/AppData/trenazer-https/config:/config
-    command: ["sh", "-c", "printf '{\\n  default_sni 192.168.1.50\\n  local_certs\\n  skip_install_trust\\n}\\nhttps://192.168.1.50:9443 {\\n  tls internal\\n  request_body {\\n    max_size 100MB\\n  }\\n  reverse_proxy trenazer-app:8080\\n}\\n' > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+    command: ["sh", "-c", "printf '{\\n  default_sni 192.168.1.50\\n  local_certs\\n  skip_install_trust\\n}\\nhttps://192.168.1.50:9443 {\\n  tls internal\\n  request_body {\\n    max_size 100MB\\n  }\\n  reverse_proxy 192.168.1.50:8086\\n}\\n' > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]

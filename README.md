@@ -59,7 +59,7 @@ Na NAS-u tečeta dva kontejnerja (`docker-compose.yml`):
 - **trenazer-https** (Caddy): doda varno povezavo **https**, brez katere Chrome ne dovoli Bluetootha.
 
 1. Na NAS-u ustvari mapo `/DATA/AppData/trenazer-https/www` in vanjo skopiraj `trenazer.html` in `server.js`.
-2. V `docker-compose.yml` zamenjaj `192.168.1.50` z IP naslovom NAS-a (trikrat).
+2. V `docker-compose.yml` zamenjaj `192.168.1.50` z IP naslovom NAS-a (trikrat). Caddy se do strežnika poveže prek vrat 8086 na NAS-u (ZimaOS kontejnerjev ne poveže po imenu).
 3. Namesti kot aplikacijo po meri (ZimaOS: App Store → **+** → **Install a customized app**).
 4. Odpri `https://<IP NAS-a>:9443`.
 5. **Na vsakem računalniku enkrat namesti certifikat**: z NAS-a prenesi `/DATA/AppData/trenazer-https/data/caddy/pki/authorities/local/root.crt`, ga dvoklikni → *Namesti potrdilo* → *Lokalni računalnik* → **Zaupanja vredni korenski overitelji potrdil**, nato `chrome://restart`.
