@@ -92,6 +92,15 @@ python3 src/build.py
 
 ## Načrt
 
-- [ ] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja)
-- [ ] Izvoz in uvoz podatkov (prenos na drug računalnik)
-- [ ] Načrt treninga po tednih
+**Statistika in trening**
+- [ ] Uvoz zunanjih voženj s Karooja v statistiko (FIT z močjo, utripom in kadenco se šteje v formo, rekorde in oceno FTP; ista datoteka lahko postane tudi pot)
+- [ ] TSS iz srčnega utripa (hrTSS) za vožnje brez merilca moči
+- [ ] Priporočilo za danes glede na formo (npr. utrujen → regeneracija, spočit → VO2max), z gumbom za začetek vadbe
+- [ ] Upoštevanje starosti: regeneracija in priporočila prilagojena starosti, natančnejša formula za maks. utrip (Tanaka) ali cone iz pražnega utripa (LTHR)
+- [ ] Preglednejša statistika: barvna lestvica forme (preobremenjen – trening deluje – optimalno – svež), lepši grafi kondicije in utrujenosti, koledar voženj, cone po tednih, trendi
+- [ ] Načrt treninga po tednih (npr. 8 tednov za dvig FTP ali hujšanje)
+
+**Drugo**
+- [ ] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja; videi v mapi na NAS-u)
+- [ ] Izvoz in uvoz vseh podatkov v eno datoteko (varnostna kopija)
+- [ ] Samodejni uvoz voženj s Hammerhead Dashboarda (uradni API; zaenkrat ročno)
