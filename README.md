@@ -9,7 +9,7 @@ Program za vožnjo lastnih posnetih poti (s Hammerhead Karoo 2) na pametnem tren
 3. Izberi kolesarja. Meni ima štiri dele:
    - **Vadba:** izbereš vožnjo po poti ali strukturirano vadbo (ERG) in začneš;
    - **Knjižnica:** dodajaš in urejaš poti in vadbe;
-   - **Statistika:** vse vožnje, forma, razvoj FTP, rekordi;
+   - **Statistika:** forma, priporočilo za danes, napredek, kakovost vožnje, poti, moč in FTP;
    - **Nastavitve:** podatki kolesarja, naprave, viri podatkov in način vožnje.
 
 Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu ali Safariju, ne na iPhonu ali iPadu).
@@ -35,14 +35,14 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - moč in utrip s conami (iz FTP in maks. utripa);
   - hitrost, kadenca, čas, razdalja, višina, kalorije;
   - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
-- **Arhiv vadbe** za vsakega kolesarja:
-  - seštevki po obdobjih, grafi po tednih;
-  - forma (CTL/ATL/TSB) in rekordi moči (5 s – 60 min);
-  - **razvoj FTP**: samodejna ocena iz zadnjih 6 tednov (95 % najboljših 20 min, najboljših 60 min ali model kritične moči), graf napredka in posodobitev FTP z enim klikom;
-  - **krivulja moči** za izbrano obdobje v primerjavi s prejšnjim;
-  - čas v conah, prevožene poti;
-  - podrobnosti vsake vožnje (NP, IF, TSS …);
-  - izvoz TCX za Strava.
+- **Statistika** za vsakega kolesarja, v petih zavihkih:
+  - **Pregled:** seštevki (ta teden, mesec, leto, vse) s primerjavo z enakim delom prejšnjega obdobja; forma danes z barvno lestvico (preobremenjen, trening deluje, ravnovesje, svež) in oceno, čez koliko dni boš spočit; **priporočilo za danes** (vadba iz knjižnice, lažja možnost, pot ali počitek, z napovedjo forme za jutri); graf kondicije, utrujenosti in forme (6 tednov, 3 mesece, 1 leto); mesečni koledar voženj; obremenitev po tednih in conah moči s priporočenim razponom; krivulja moči in ocena FTP;
+  - **Napredek:** letni cilji (razdalja, vzpon, FTP) z napovedjo; teža in W/kg skozi čas; jutranji utrip v mirovanju z opozorilom, ko je več dni višji od običajnega; mejniki (rekordi moči, kilometri, vzponi, W/kg, rednost);
+  - **Kakovost vožnje:** aerobni razkorak utripa in moči pri enakomernih vožnjah; ravnovesje leva/desna noga; kadenca (porazdelitev, v hrib, na ravnem); čas v conah moči in utripa z razmerjem lahko/trdo;
+  - **Poti:** vsi poskusi na izbrani poti, samodejno najdeni vzponi z rekordom in povprečjem;
+  - **Moč in FTP:** razvoj FTP (samodejna ocena iz zadnjih 6 tednov), krivulja moči, rekordi, čas v conah, prevožene poti, seznam vseh voženj, podrobnosti in izvoz TCX za Strava.
+- **Starost se upošteva:** utrujenost se pri starejših računa iz daljšega obdobja (7 dni do 35 let, 9 dni pri 46 letih, največ 10), meja preobremenitve je prej (od −30 do −20), maks. utrip po formuli Tanaka (208 − 0,7 × starost), priporočena tedenska obremenitev je nižja.
+- **Uvoz voženj s Karooja** (FIT): štejejo se v formo, rekorde, oceno FTP in koledar; ista datoteka lahko postane tudi pot. Vožnje brez merilca moči dobijo obremenitev iz srčnega utripa (hrTSS), kalorije pa oceno iz utripa.
 - **Vadbe v načinu ERG** (trenažer drži ciljno moč):
   - 23 vgrajenih vadb: testi FTP (20 min, ramp), hujšanje, vzdržljivost, sweet spot, prag, VO2max (tudi 30/15 po Rønnestadu), šprint, regeneracija;
   - moč v % FTP, zato vsaka vadba ustreza vsem kolesarjem;
@@ -80,7 +80,8 @@ Izvorne datoteke so v mapi `src/`:
 |---|---|
 | `fit.js` | branje FIT datotek |
 | `route.js` | obdelava poti (glajenje višine, naklon) in fizika hitrosti |
-| `app.js` | program: zasloni, Bluetooth, vožnja, arhiv |
+| `app.js` | program: zasloni, Bluetooth, vožnja |
+| `stats.js` | statistika: forma, starost, priporočila, napredek, kakovost, poti, uvoz s Karooja |
 | `app.css` | izgled |
 | `body.html` | HTML zaslonov |
 
@@ -93,11 +94,11 @@ python3 src/build.py
 ## Načrt
 
 **Statistika in trening**
-- [ ] Uvoz zunanjih voženj s Karooja v statistiko (FIT z močjo, utripom in kadenco se šteje v formo, rekorde in oceno FTP; ista datoteka lahko postane tudi pot)
-- [ ] TSS iz srčnega utripa (hrTSS) za vožnje brez merilca moči
-- [ ] Priporočilo za danes glede na formo (npr. utrujen → regeneracija, spočit → VO2max), z gumbom za začetek vadbe
-- [ ] Upoštevanje starosti: regeneracija in priporočila prilagojena starosti, natančnejša formula za maks. utrip (Tanaka) ali cone iz pražnega utripa (LTHR)
-- [ ] Preglednejša statistika: barvna lestvica forme (preobremenjen – trening deluje – optimalno – svež), lepši grafi kondicije in utrujenosti, koledar voženj, cone po tednih, trendi
+- [x] Uvoz zunanjih voženj s Karooja v statistiko (FIT z močjo, utripom in kadenco se šteje v formo, rekorde in oceno FTP; ista datoteka lahko postane tudi pot)
+- [x] TSS iz srčnega utripa (hrTSS) za vožnje brez merilca moči
+- [x] Priporočilo za danes glede na formo (npr. utrujen → regeneracija, spočit → VO2max), z gumbom za začetek vadbe
+- [x] Upoštevanje starosti: regeneracija in priporočila prilagojena starosti, natančnejša formula za maks. utrip (Tanaka)
+- [x] Preglednejša statistika: barvna lestvica forme (preobremenjen – trening deluje – optimalno – svež), lepši grafi kondicije in utrujenosti, koledar voženj, cone po tednih, trendi
 - [ ] Načrt treninga po tednih (npr. 8 tednov za dvig FTP ali hujšanje)
 
 **Drugo**

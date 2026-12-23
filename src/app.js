@@ -118,7 +118,8 @@ const S = {
   routes: [], rides: [], rfilter: 0, rsel: null
 };
 const prof = () => S.profiles.find((p) => p.id === S.who) || S.profiles[0];
-const hrMax = (p) => p.hr || (220 - p.age);
+const hrMaxAge = (age) => Math.round(208 - 0.7 * age); // Tanaka (2001), natančnejša od 220 − starost
+const hrMax = (p) => p.hr || hrMaxAge(p.age);
 const spdOf = (p) => (p.spd != null ? p.spd : 100);
 // popravek: prvi preizkus je pokazal, da je hitrost ~15 % previsoka
 for (const p of S.profiles) if (p.spd == null) p.spd = 85;
@@ -165,9 +166,9 @@ function renderProfiles() {
   $('navAv').style.background = w.color; $('navAv').textContent = (w.name || '?')[0].toUpperCase(); $('navName').textContent = w.name;
   $('pTitle').textContent = 'Podatki: ' + w.name;
   $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
-  $('fHr').placeholder = 'iz starosti: ' + (220 - w.age);
+  $('fHr').placeholder = 'iz starosti: ' + hrMaxAge(w.age);
   const tot = w.kg + w.bike;
-  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (220 − starost)'}.`;
+  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (208 − 0,7 × starost)'}.`;
   const wk = myRides().filter((x) => x.date > Date.now() - 7 * 86400000);
   const sum = (k) => wk.reduce((a, x) => a + (x[k] || 0), 0);
   $('pMini').innerHTML = `<div><small>Ta teden</small><b>${wk.length}</b> <span class="sub">${wk.length === 1 ? 'vožnja' : wk.length === 2 ? 'vožnji' : wk.length < 5 && wk.length ? 'vožnje' : 'voženj'}</span></div><div><small>Čas</small><b>${hms(sum('time')).replace(/:\d\d$/, '')}</b> <span class="sub">h:min</span></div><div><small>Razdalja</small><b>${fmt(sum('dist') / 1000, 0)}</b> <span class="sub">km</span></div><div><small>Vzpon</small><b>${thou(sum('climbed'))}</b> <span class="sub">m</span></div>`;
@@ -195,7 +196,7 @@ for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd']) {
     const p = prof();
     p.name = $('fName').value.trim() || p.name;
     p.age = Math.round(num($('fAge').value, 5, 99, p.age));
-    p.kg = num($('fKg').value, 20, 200, p.kg);
+    const kg0 = p.kg; p.kg = num($('fKg').value, 20, 200, p.kg); if (p.kg !== kg0) addBody(p.id, 'w', p.kg);
     p.ftp = Math.round(num($('fFtp').value, 50, 600, p.ftp));
     p.hr = $('fHr').value.trim() ? Math.round(num($('fHr').value, 100, 230, 180)) : null;
     p.bike = num($('fBike').value, 3, 40, p.bike);
@@ -1410,15 +1411,16 @@ function analyze(rec, p, time, dist, climbed, kj) {
   for (const x of P) pz[zoneOf(PZ, x / ftp)]++;
   for (const x of hrs) hz[zoneOf(HZ, x / hm)]++;
   const best = {}; for (const [w] of DUR) { const v = bestAvg(P, w); if (v != null) best[w] = Math.round(v); }
-  return {
+  const out = {
     time, dist, climbed, kj,
     avgP: P.length ? P.reduce((a, b) => a + b, 0) / P.length : 0, np, ifac, tss: time * np * ifac / (ftp * 3600) * 100,
     maxP: P.length ? Math.max(...P) : 0, avgHr: hrs.length ? hrs.reduce((a, b) => a + b, 0) / hrs.length : null, maxHr: hrs.length ? Math.max(...hrs) : null,
     avgCad: cads.length ? cads.reduce((a, b) => a + b, 0) / cads.length : null, avgSpd: time ? dist / time : 0,
     bal: bals.length ? bals.reduce((a, b) => a + b, 0) / bals.length : null,
-    best, pz, hz, ftp, hrmax: hm, kg: p.kg, curve: (() => { const c = {}; for (const t of CDUR) { const v = bestAvg(P, t); if (v != null) c[t] = Math.round(v); } return c; })(),
-    s: { p: P, hr: H, cad: rec.map((q) => q.cad || 0), v: rec.map((q) => Math.round(q.v * 100)), d: rec.map((q) => Math.round(q.d)), ele: rec.map((q) => Math.round(q.ele * 10)) }
+    best, pz, hz, ftp, hrmax: hm, kg: p.kg, age: p.age, curve: (() => { const c = {}; for (const t of CDUR) { const v = bestAvg(P, t); if (v != null) c[t] = Math.round(v); } return c; })(),
+    s: Object.assign({ p: P, hr: H, cad: rec.map((q) => q.cad || 0), v: rec.map((q) => Math.round(q.v * 100)), d: rec.map((q) => Math.round(q.d)), ele: rec.map((q) => Math.round(q.ele * 10)) }, bals.length ? { bal: rec.map((q) => q.bal == null ? -1 : Math.round(q.bal)) } : {})
   };
+  return rideExtras(out, p);
 }
 
 async function finish(complete) {
@@ -1437,6 +1439,7 @@ async function finish(complete) {
   $('sumS').textContent = (wo ? wo.name + (complete ? ' · cela vadba' : ' · opravljeno ' + Math.round(R.wt / wo.total * 100) + ' %') : r.name + (complete ? ' · cela pot' : ' · prevoženo ' + Math.round(R.x / R.b.length * 100) + ' % poti')) + (R.time > 30 ? ' · shranjeno v arhiv' : ' · prekratko za arhiv');
   $('sumG').innerHTML = [['Čas', hms3(ride.time)], ['Razdalja', fmt(ride.dist / 1000) + ' km'], ['Vzpon', '↑ ' + thou(ride.climbed) + ' m'], ['Povp. moč', Math.round(ride.avgP) + ' W'], ['Norm. moč', Math.round(ride.np) + ' W'], ['TSS', Math.round(ride.tss)], ['Povp. utrip', ride.avgHr ? Math.round(ride.avgHr) : '–'], ['Povp. hitrost', fmt(ride.avgSpd * 3.6) + ' km/h'], ['Kalorije', thou(ride.kj) + ' kcal']].map((a) => `<div><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
   $('sumBest').innerHTML = !complete ? 'Najboljši čas se šteje samo za prevoženo celo pot.' : !prev ? 'Prvi čas na tej poti je zapisan.' : ride.time < prev.time ? 'Nov osebni rekord! Hitreje za <b>' + hms(prev.time - ride.time) + '</b>.' : 'Do osebnega rekorda (' + hms3(prev.time) + ') je manjkalo <b>' + hms(ride.time - prev.time) + '</b>.';
+  if (R.time > 30) { const ms = milestones(p, myRides(p.id)).filter((m) => m.rid === ride.id); if (ms.length) $('sumBest').innerHTML += '<div style="margin-top:8px;display:flex;flex-direction:column;gap:4px">' + ms.map((m) => '<span>' + m.ic + ' <b>' + esc(m.title) + '</b></span>').join('') + '</div>'; }
   const eAfter = eftpAt(myRides(p.id), Date.now());
   if (R.time > 30 && eAfter && eAfter.v - p.ftp >= Math.max(3, p.ftp * 0.02)) {
     $('sumBest').innerHTML += `<div style="margin-top:8px">Ocena tvojega FTP je zrasla na <b>${eAfter.v} W</b> (zdaj ${p.ftp} W). <button class="btn primary" id="sumFtp" style="margin-left:8px">Posodobi FTP</button></div>`;
@@ -1574,33 +1577,8 @@ function zoneBars(Z, secs) {
   return Z.map((z, i) => `<div class="zrow"><span>${z[1]}</span><span class="bar"><i style="width:${(secs[i] / tot * 100).toFixed(1)}%;background:${z[2]}"></i></span><span class="r">${Math.round(secs[i] / tot * 100)} % · ${hmin(secs[i])}</span></div>`).join('');
 }
 function weekStart(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
-function renderArchive() {
-  const p = prof(), all = myRides().sort((a, b) => b.date - a.date);
-  const since = Date.now() - APER[S.aper][1] * 86400000, rs = all.filter((x) => x.date >= since);
-  $('aTitle').textContent = 'Statistika · ' + p.name;
-  $('aSub').textContent = all.length ? 'Skupaj ' + all.length + ' ' + voz(all.length) + ' od ' + dLong(all[all.length - 1].date) : 'Še ni zapisanih voženj. Po vsaki vožnji se tukaj shranijo vsi podatki.';
+function renderPwTab(p, all, rs) {
   $('aPer').innerHTML = APER.map((x, i) => `<button class="chip${i === S.aper ? ' on' : ''}" data-i="${i}">${x[0]}</button>`).join('');
-  const sum = (k) => rs.reduce((a, x) => a + (x[k] || 0), 0);
-  $('aTiles').innerHTML = [['Vožnje', rs.length, ''], ['Čas', hms(sum('time')).replace(/:\d\d$/, ''), 'h:min'], ['Razdalja', fmt(sum('dist') / 1000, 0), 'km'], ['Vzpon', thou(sum('climbed')), 'm'], ['Kalorije', thou(sum('kj')), 'kcal'], ['Obremenitev', Math.round(sum('tss')), 'TSS']].map((t) => `<div class="tile"><small>${t[0]}</small><b>${t[1]}</b><em>${t[2]}</em></div>`).join('');
-  // weeks
-  const w0 = weekStart(Date.now()), weeks = [];
-  for (let k = 11; k >= 0; k--) { const a = w0 - k * 7 * 86400000, z = a + 7 * 86400000; const xs = all.filter((x) => x.date >= a && x.date < z); weeks.push({ a, h: xs.reduce((s, x) => s + x.time, 0) / 3600, km: xs.reduce((s, x) => s + x.dist, 0) / 1000, tss: xs.reduce((s, x) => s + (x.tss || 0), 0) }); }
-  const key = S.awk, mx = Math.max(1e-9, ...weeks.map((w) => w[key]));
-  const lab = (w) => key === 'h' ? fmt(w.h, 1) : key === 'km' ? fmt(w.km, 0) : Math.round(w.tss);
-  $('aWeeks').innerHTML = `<div style="display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;height:100%;align-items:end">${weeks.map((w, i) => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end"><span style="font-size:12px;color:${w[key] ? '#eef1f4' : '#7d8792'}">${w[key] ? lab(w) : ''}</span><span style="width:100%;max-width:44px;height:${(w[key] / mx * 150).toFixed(0)}px;min-height:2px;border-radius:6px 6px 2px 2px;background:${i === 11 ? '#ffc93c' : '#4cc2ff'}"></span><span style="font-size:11px;color:#7d8792;white-space:nowrap">${dShort(w.a)}</span></div>`).join('')}</div>`;
-  document.querySelectorAll('#aWk button').forEach((b) => b.classList.toggle('on', b.dataset.v === key));
-  // form (CTL/ATL/TSB)
-  const day = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
-  const t0 = today.getTime() - 150 * day, daily = new Map();
-  for (const x of all) { const d = new Date(x.date); d.setHours(0, 0, 0, 0); daily.set(d.getTime(), (daily.get(d.getTime()) || 0) + (x.tss || 0)); }
-  let ctl = 0, atl = 0; const pts = [];
-  for (let t = t0; t <= today.getTime(); t += day) { const v = daily.get(t) || 0; ctl += (v - ctl) / 42; atl += (v - atl) / 7; if (t > today.getTime() - 90 * day) pts.push([ctl, atl]); }
-  const tsb = ctl - atl, fmx = Math.max(10, ...pts.map((q) => Math.max(q[0], q[1]))) * 1.1;
-  const line = (k, col) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${pts.map((q, i) => (i / (pts.length - 1) * 1000).toFixed(1) + ',' + (160 - q[k] / fmx * 160).toFixed(1)).join(' ')}"/>`;
-  const formTxt = tsb > 5 ? 'spočit' : tsb > -10 ? 'v ravnovesju' : tsb > -30 ? 'utrujen, trening deluje' : 'zelo utrujen, počivaj';
-  $('aForm').innerHTML = `<div class="formv"><div><small>Kondicija (CTL)</small><b style="color:#4cc2ff">${Math.round(ctl)}</b></div><div><small>Utrujenost (ATL)</small><b style="color:#ff8a8d">${Math.round(atl)}</b></div><div><small>Forma (TSB)</small><b>${tsb > 0 ? '+' : ''}${Math.round(tsb)}</b></div></div>
-    <div style="height:160px"><svg viewBox="0 0 1000 160" preserveAspectRatio="none" aria-label="Kondicija in utrujenost zadnjih 90 dni"><line x1="0" y1="159" x2="1000" y2="159" stroke="#2c343e" vector-effect="non-scaling-stroke"/>${line(1, '#ff8a8d')}${line(0, '#4cc2ff')}</svg></div>
-    <div class="row between sub" style="font-size:12px;margin-top:4px"><span>pred 90 dnevi</span><span>Trenutno: ${formTxt}</span><span>danes</span></div>`;
   // PRs
   const prs = DUR.map(([w, l]) => { let bst = null; for (const x of rs) if (x.best && x.best[w] && (!bst || x.best[w] > bst.v)) bst = { v: x.best[w], x }; return { w, l, bst }; });
   $('aPR').innerHTML = (rs.length ? prs.map((q) => `<div class="pr"><span class="sub">${q.l}</span><span>${q.bst ? '<b>' + q.bst.v + '</b> W' : '<span class="sub">–</span>'}</span><span class="r sub">${q.bst ? fmt(q.bst.v / (q.bst.x.kg || p.kg)) + ' W/kg' : ''}</span><span class="r sub">${q.bst ? dShort(q.bst.x.date) : ''}</span></div>`).join('') : '<div class="empty">Ni voženj v tem obdobju.</div>');
@@ -1616,10 +1594,9 @@ function renderArchive() {
   // table
   $('aCount').textContent = rs.length + ' ' + voz(rs.length) + ' v izbranem obdobju';
   $('aTable').innerHTML = `<thead><tr><th>Datum</th><th>Pot</th><th class="r">Čas</th><th class="r">Razdalja</th><th class="r">Vzpon</th><th class="r">Povp. moč</th><th class="r">NP</th><th class="r">Utrip</th><th class="r">TSS</th><th class="r">kcal</th></tr></thead><tbody>` +
-    (rs.length ? rs.map((x) => `<tr data-id="${esc(x.id)}" tabindex="0"><td>${dLong(x.date)}</td><td class="nm">${esc(x.wo ? x.routeName : (routeById(x.routeId) || {}).name || x.routeName || 'Pot')}${x.complete ? ' <span title="Cela pot" style="color:#3ddc84">✓</span>' : ''}</td><td class="r">${hms3(x.time)}</td><td class="r">${fmt(x.dist / 1000)} km</td><td class="r">${thou(x.climbed || 0)} m</td><td class="r">${Math.round(x.avgP || 0)} W</td><td class="r">${x.np ? Math.round(x.np) + ' W' : '–'}</td><td class="r">${x.avgHr ? Math.round(x.avgHr) : '–'}</td><td class="r">${x.tss != null ? Math.round(x.tss) : '–'}</td><td class="r">${thou(x.kj || 0)}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Ni voženj v tem obdobju.</td></tr>') + '</tbody>';
+    (rs.length ? rs.map((x) => `<tr data-id="${esc(x.id)}" tabindex="0"><td>${dLong(x.date)}</td><td class="nm">${esc(x.wo ? x.routeName : (routeById(x.routeId) || {}).name || x.routeName || 'Pot')}${x.complete ? ' <span title="Cela pot" style="color:#3ddc84">✓</span>' : ''}${x.src === 'karoo' ? ' <span style="color:#4cc2ff;font-size:12px">zunaj</span>' : ''}</td><td class="r">${hms3(x.time)}</td><td class="r">${fmt(x.dist / 1000)} km</td><td class="r">${thou(x.climbed || 0)} m</td><td class="r">${Math.round(x.avgP || 0)} W</td><td class="r">${x.np ? Math.round(x.np) + ' W' : '–'}</td><td class="r">${x.avgHr ? Math.round(x.avgHr) : '–'}</td><td class="r">${x.tss != null ? (x.tssSrc === 'hr' ? '~' : '') + Math.round(x.tss) : '–'}</td><td class="r">${thou(x.kj || 0)}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Ni voženj v tem obdobju.</td></tr>') + '</tbody>';
 }
 $('aPer').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.aper = +b.dataset.i; renderArchive(); });
-$('aWk').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.awk = b.dataset.v; renderArchive(); });
 $('aZt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.azt = b.dataset.v; renderArchive(); });
 $('aRoutes').addEventListener('click', (e) => { const r = e.target.closest('[data-route]'); if (!r || !routeById(r.dataset.route)) return; S.rsel = r.dataset.route; renderRoutes(); setLibTab('routes'); showView('library'); });
 $('aTable').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openRide(tr.dataset.id); });
@@ -1631,9 +1608,9 @@ async function openRide(id) {
   S.openRide = x;
   const r = routeById(x.routeId);
   $('rdT').textContent = (x.wo ? x.routeName : r ? r.name : x.routeName) || 'Vožnja';
-  $('rdS').textContent = dLong(x.date) + ' ob ' + new Date(x.date).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }) + ' · ' + prof().name + (x.complete ? ' · cela pot' : '') + (x.ftp ? ' · FTP takrat ' + x.ftp + ' W' : '');
+  $('rdS').textContent = (x.src === 'karoo' ? 'Zunaj (Karoo) · ' : '') + dLong(x.date) + ' ob ' + new Date(x.date).toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }) + ' · ' + prof().name + (x.complete ? ' · cela pot' : '') + (x.ftp ? ' · FTP takrat ' + x.ftp + ' W' : '');
   const st = [['Čas', hms3(x.time)], ['Razdalja', fmt(x.dist / 1000) + ' km'], ['Vzpon', thou(x.climbed || 0) + ' m'], ['Povp. hitrost', fmt((x.avgSpd || x.dist / x.time) * 3.6) + ' km/h'], ['Povp. moč', Math.round(x.avgP || 0) + ' W'], ['Norm. moč', x.np ? Math.round(x.np) + ' W' : '–'], ['Maks. moč', x.maxP ? x.maxP + ' W' : '–'],
-    ['IF', x.ifac ? fmt(x.ifac, 2) : '–'], ['TSS', x.tss != null ? Math.round(x.tss) : '–'], ['Povp. utrip', x.avgHr ? Math.round(x.avgHr) : '–'], ['Maks. utrip', x.maxHr || '–'], ['Povp. kadenca', x.avgCad ? Math.round(x.avgCad) : '–'], ['L/D', x.bal != null ? Math.round(x.bal) + '/' + Math.round(100 - x.bal) : '–'], ['Trenažer / merilec', x.cmp ? (x.cmp.tr >= x.cmp.pm ? '+' : '') + fmt((x.cmp.tr - x.cmp.pm) / x.cmp.pm * 100, 1) + ' %' : '–'], ['Kalorije', thou(x.kj || 0)]];
+    ['IF', x.ifac ? fmt(x.ifac, 2) : '–'], ['TSS' + (x.tssSrc === 'hr' ? ' (iz utripa)' : ''), x.tss != null ? Math.round(x.tss) : '–'], ['Povp. utrip', x.avgHr ? Math.round(x.avgHr) : '–'], ['Maks. utrip', x.maxHr || '–'], ['Povp. kadenca', x.avgCad ? Math.round(x.avgCad) : '–'], ['L/D', x.bal != null ? Math.round(x.bal) + '/' + Math.round(100 - x.bal) : '–'], ['Trenažer / merilec', x.cmp ? (x.cmp.tr >= x.cmp.pm ? '+' : '') + fmt((x.cmp.tr - x.cmp.pm) / x.cmp.pm * 100, 1) + ' %' : '–'], ['Kalorije', thou(x.kj || 0)]];
   $('rdStats').innerHTML = st.map((a) => `<div><small>${a[0]}</small><b>${a[1]}</b></div>`).join('');
   const s = x.s;
   if (s && s.p.length > 2) {
@@ -1685,6 +1662,7 @@ document.title = 'Trenažer ' + APP_VERSION;
       if (wk) { if (!LS.get('migrated.workouts', false)) { const ids = new Set(wk.map((w) => w.id)); const add = myWorkouts().filter((w) => !ids.has(w.id)); if (add.length) { wk.push(...add); rPut('kv/workouts', wk); } } LS.set('workouts', wk); }
       else if (myWorkouts().length) rPut('kv/workouts', myWorkouts());
       LS.set('migrated.workouts', true);
+      for (const p of S.profiles) { const bd = await rGet('kv/' + BK(p.id)); if (bd) LS.set(BK(p.id), bd); }
       for (const p of S.profiles) { const d = await rGet('kv/' + RK(p.id)); if (d) LS.set(RK(p.id), d); else { try { localStorage.removeItem('trz.' + RK(p.id)); } catch (e) { } } }
     } catch (e) { remoteFail(e); }
   }
@@ -1693,7 +1671,8 @@ document.title = 'Trenažer ' + APP_VERSION;
   if (!routeById(S.set.routeId)) S.set.routeId = S.routes[0] ? S.routes[0].id : null;
   if (!S.profiles.find((p) => p.id === S.who)) S.who = S.profiles[0].id;
   renderAll(); renderWho(); showView('who');
+  setTimeout(upgradeRides, 1500);
   if (!idb) toast('Shranjevanje v tem brskalniku ne deluje: poti in vožnje bodo pozabljene ob zaprtju.', 6000);
 })();
-window.__T = { S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE };
+window.__T = { S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
 }

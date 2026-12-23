@@ -65,7 +65,7 @@ function parseFIT(buf) {
       const spd = m[73] != null ? m[73] / 1000 : m[6] != null ? m[6] / 1000 : null;
       records.push({
         t: m[253], lat: m[0] != null ? m[0] * SC : null, lon: m[1] != null ? m[1] * SC : null,
-        alt, dist: m[5] != null ? m[5] / 100 : null, speed: spd, hr: m[3], cad: m[4], power: m[7]
+        alt, dist: m[5] != null ? m[5] / 100 : null, speed: spd, hr: m[3], cad: m[4], power: m[7], bal: m[30] != null && m[30] !== 0xff ? ((m[30] & 0x80) ? 100 - (m[30] & 0x7f) : m[30] & 0x7f) : null
       });
     } else if (d.gnum === 18) {
       sessions.push({ start: m[2], elapsed: m[7] != null ? m[7] / 1000 : null, timer: m[8] != null ? m[8] / 1000 : null, dist: m[9] != null ? m[9] / 100 : null, ascent: m[22], descent: m[23], sport: m[5], avgPower: m[20], avgHr: m[16] });
