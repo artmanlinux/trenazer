@@ -18,6 +18,45 @@ const parseMmss = (v) => { const m = String(v).trim().match(/^(\d+)(?::(\d{1,2})
 function vidUrl(r) { if (!r || !r.video) return null; return S.vidLocal[r.id] || (REMOTE.on ? 'video/' + encodeURIComponent(r.video.file) : null); }
 const canHevc = () => { const v = document.createElement('video'); return !!(v.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"') || v.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')); };
 
+
+/* ---------- predpomnilnik: med vožnjo se video naloži v delovni pomnilnik (RAM), na disk računalnika se ne shranjuje ---------- */
+const VC = { urls: {}, dl: null };
+const vcMax = () => Math.min(3e9, (navigator.deviceMemory || 8) * 1e9 * 0.35); // največ ~35 % pomnilnika
+async function vcSize(file) { try { const r = await fetch('video/' + encodeURIComponent(file), { method: 'HEAD', cache: 'no-store' }); return r.ok ? +r.headers.get('Content-Length') : null; } catch (e) { return null; } }
+async function vcLoad(file, onp) {
+  if (VC.dl) { VC.dl.ctl.abort(); VC.dl = null; }
+  const ctl = new AbortController(); VC.dl = { file, ctl };
+  try {
+    const res = await fetch('video/' + encodeURIComponent(file), { signal: ctl.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error('NAS ' + res.status);
+    const total = +res.headers.get('Content-Length') || 0, rd = res.body.getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (onp) onp(n, total); }
+    VC.urls[file] = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+    return VC.urls[file];
+  } finally { if (VC.dl && VC.dl.ctl === ctl) VC.dl = null; }
+}
+// sprosti pomnilnik (ob koncu vožnje)
+function vcFree() { if (VC.dl) { VC.dl.ctl.abort(); VC.dl = null; } for (const k in VC.urls) URL.revokeObjectURL(VC.urls[k]); VC.urls = {}; vcStatus(''); }
+function vcStatus(t) { for (const id of ['vcSt', 'vcSt2']) { const e = $(id); if (e) { e.textContent = t || ''; e.classList.toggle('hidden', !t); } } }
+// med vožnjo: zamenjaj vir na video v pomnilniku, na istem mestu
+function vidSwap(u) {
+  const v = $('rVid'); if (!VID.on || !u || v.src === u) return;
+  const wasPaused = v.paused; v.src = u;
+  v.onloadedmetadata = () => { const T = vidT(R.x); v.currentTime = clamp(T, 0, v.duration - 0.1); if (!wasPaused && !R.paused) v.play().catch(() => { }); };
+}
+async function vidPreload(r) {
+  const file = r.video.file;
+  if (VC.urls[file]) { vidSwap(VC.urls[file]); return; }
+  if (!REMOTE.on || (VC.dl && VC.dl.file === file)) return;
+  const size = await vcSize(file);
+  if (!size || size > vcMax()) { if (size) vcStatus(''); return; } // prevelik za pomnilnik: predvaja se neposredno z NAS-a
+  vcStatus('Predpomnilnik: 0 %');
+  try {
+    const u = await vcLoad(file, (n, t) => { if (R.on && R.route === r) vcStatus('Predpomnilnik: ' + Math.round(n / (t || size) * 100) + ' %'); });
+    if (R.on && R.route === r) { vidSwap(u); vcStatus(''); toast('Video je v celoti naložen. Do konca vožnje se ne bo več nalagal prek omrežja.', 5000); }
+  } catch (e) { vcStatus(''); if (e.name !== 'AbortError') console.warn('predpomnilnik', e); }
+}
+
 /* ---------- med vožnjo ---------- */
 const VID = { on: false, show: true, lastRate: 1, lastSet: 0 };
 function vidStart(first) {
@@ -31,7 +70,8 @@ function vidStart(first) {
   $('vidWrap').classList.toggle('hidden', !(VID.on && VID.show)); $('side').classList.toggle('hidden', VID.on && VID.show); $('vidFullB').classList.toggle('hidden', !VID.on);
   $('sideLab').textContent = VID.on && VID.show ? 'Video poti' : 'Pogled od strani · naslednjih 200 m';
   if (!VID.on) { if (r && r.video && R.rev) toast('Video se pri obratni smeri ne predvaja.', 5000); else if (r && r.video && !url) toast('Video je na NAS-u: odpri program z NAS-a, da se predvaja.', 6000); v.removeAttribute('src'); v.load(); return; }
-  v.muted = true; v.playbackRate = 1; v.src = url;
+  v.muted = true; v.playbackRate = 1; v.src = VC.urls[r.video.file] || url;
+  if (!VC.urls[r.video.file] && !S.vidLocal[r.id]) vidPreload(r);
   v.onerror = () => { if (!VID.on) return; VID.on = false; toast('Videa ni bilo mogoče predvajati. Morda ga brskalnik ne podpira (H.265): pretvori ga po navodilih.', 9000); document.querySelector('.rgrid').classList.remove('vid'); $('vidWrap').classList.add('hidden'); $('side').classList.remove('hidden'); $('vidBtn').classList.add('hidden'); $('vidFullB').classList.add('hidden'); if (VID.full) vidFull(false); };
   v.onloadedmetadata = () => { const T = vidT(R.x); if (T != null) v.currentTime = clamp(T, 0, v.duration - 0.1); };
   if (first && S.set.vscreen !== 'classic') vidFull(true);
@@ -54,7 +94,7 @@ function vidTick() {
   if (Math.abs(rate - VID.lastRate) / VID.lastRate > 0.03 && now - VID.lastSet > 250) { v.playbackRate = rate; VID.lastRate = rate; VID.lastSet = now; }
   if (v.paused) v.play().catch(() => { });
 }
-function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); if (VID.full) vidFull(false); VID.on = false; }
+function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); if (VID.full) vidFull(false); VID.on = false; if (!R.on) { v.removeAttribute('src'); v.load(); vcFree(); } }
 $('vidBtn').addEventListener('click', () => { VID.show = !VID.show; vidStart(); });
 
 /* ---------- čez cel zaslon ---------- */
