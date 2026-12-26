@@ -621,9 +621,10 @@ function rideFromFit(recs, sess, p) {
   if (!hasP) { const hs = rec.filter((q) => q.hr > 0); if (hs.length) kj = hs.reduce((u, q) => u + Math.max(0, (-55.0969 + 0.6309 * q.hr + 0.1988 * p.kg + 0.2017 * p.age) / 4.184 / 60), 0) * time / hs.length; }
   return { rec, time, dist, climbed, kj, date: rec[0].t, hasP, hasHr: rec.some((q) => q.hr > 0) };
 }
-function routeFromPoints(name, file, good) {
+function routeFromPoints(name, file, good, fit0) {
   const s = resamplePoints(good, 10);
   const r = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), name, file, created: Date.now(), fav: false, s };
+  if (fit0 != null) r.fit0 = fit0;
   const b = finishRoute(s, S.set.smooth); r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
   built.set(r.id + '|0|' + S.set.smooth, b);
   return r;
@@ -655,7 +656,7 @@ $('impGo').addEventListener('click', async () => {
     if (asRoute) route = S.routes.find((r) => r.file && r.file.split(' · ')[0] === q.f.name) || null;
     if (asRoute && !route) {
       const good = q.records.filter((r) => r.lat != null && isFinite(r.lat) && r.lon != null && isFinite(r.lon) && r.alt != null);
-      if (good.length > 50) { route = routeFromPoints(q.name, q.f.name, good); await dbPut('routes', route); S.routes.push(route); nr++; }
+      if (good.length > 50) { route = routeFromPoints(q.name, q.f.name, good, (q.records.find((x) => x.t != null) || {}).t); await dbPut('routes', route); S.routes.push(route); nr++; }
     }
     const R0 = q.R0;
     if (route && R0.dist > 0) { const sc = route.length / R0.dist; R0.rec.forEach((r) => { r.d *= sc; }); }

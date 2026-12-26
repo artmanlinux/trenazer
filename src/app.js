@@ -315,6 +315,7 @@ async function loadFiles(files) {
       if (/\.(gpx|xml)$/i.test(f.name)) pts = parseGPX(await f.text());
       else if (/\.fit$/i.test(f.name)) pts = parseFIT(await f.arrayBuffer()).records;
       else throw new Error('podprti sta samo FIT in GPX datoteki.');
+      const fp = /\.fit$/i.test(f.name) ? pts.find((p) => p.t != null) : null, fit0 = fp ? fp.t : null;
       const good = pts.filter((p) => p.lat != null && isFinite(p.lat) && p.lon != null && isFinite(p.lon));
       if (good.length < 2) throw new Error('v datoteki ni GPS točk.');
       const withEle = good.filter((p) => p.alt != null).length;
@@ -326,6 +327,7 @@ async function loadFiles(files) {
         catch (e) { note = 'brez višin (ravna pot)'; showLoadErr(f.name + ': višin ni bilo mogoče prenesti (' + e.message + '). Pot je naložena kot ravna.'); }
       } else s = resamplePoints(good, 10);
       const r = { id: 'r' + Date.now() + Math.floor(Math.random() * 1000), name: niceName(f.name), file: f.name + (note ? ' · ' + note : ''), created: Date.now(), fav: false, s };
+      if (fit0 != null) r.fit0 = fit0;
       const b = finishRoute(s, S.set.smooth);
       r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
       await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r;
@@ -344,6 +346,7 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
+  if (v !== 'ride' && typeof vidStop === 'function') vidStop();
   for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
   $('nav').classList.toggle('hidden', v === 'who' || v === 'ride');
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
@@ -407,9 +410,11 @@ function renderDetail() {
     <svg viewBox="0 0 400 110" preserveAspectRatio="none" style="width:100%;height:110px" aria-hidden="true"><path d="${profilePath(b, 400, 110)}" fill="#ffc93c" opacity=".85"/></svg>
     <div class="stats3"><div class="rsel" style="padding:10px"><small style="color:var(--mute);font-size:12px">Dolžina</small><b>${fmt(b.length / 1000)} km</b></div><div class="rsel" style="padding:10px"><small style="color:var(--mute);font-size:12px">Vzpon</small><b>↑ ${thou(b.ascent)} m</b></div><div class="rsel" style="padding:10px"><small style="color:var(--mute);font-size:12px">Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
     <div style="font-size:14px;color:var(--mute);font-weight:500">Najboljši časi</div><div class="times">${times}</div>
+    <div class="row between" style="background:var(--card2);border-radius:12px;padding:10px 12px;gap:10px"><span style="font-size:14px">${r.video ? '🎬 Video: <b>' + esc(r.video.file) + '</b>' : 'Video poti: ni dodan'}</span><button id="rVidB" class="btn">${r.video ? 'Uredi video' : 'Dodaj video'}</button></div>
     <div class="row" style="margin-top:auto"><button id="rDelB" class="btn danger">Izbriši pot</button></div>
     <button id="rUse" class="btn primary big">Izberi to pot</button>`;
   $('rnm').addEventListener('change', async () => { r.name = $('rnm').value.trim() || r.name; await dbPut('routes', r); renderRoutes(); renderRouteSel(); });
+  $('rVidB').addEventListener('click', () => openVideoDlg(r));
   $('rUse').addEventListener('click', () => { S.set.routeId = r.id; S.set.startKm = 0; saveSet(); renderRouteSel(); renderTrainList(); setTrMode('route'); showView('train'); });
   $('rDelB').addEventListener('click', async () => {
     const btn = $('rDelB');
@@ -610,6 +615,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
+  vidStart();
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -637,6 +643,7 @@ $('pause').addEventListener('click', () => { R.paused = !R.paused; $('pause').te
 function tick() {
   if (!R.on) return;
   const now = performance.now(); let dt = (now - R.last) / 1000; R.last = now;
+  vidTick();
   if (dt > 1) dt = 1;
   if (R.time > 5 && performance.now() - (R.savedT || 0) > 5000) saveResume();
   if (R.wo && !R.paused) woStep(dt);

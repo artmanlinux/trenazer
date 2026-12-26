@@ -10,7 +10,7 @@ ver='1.%d · %s' % (n, datetime.date.today().strftime('%-d. %-m. %Y'))
 app=open('src/app.js').read()
 mk='/* ---------------- init ---------------- */'
 assert mk in app
-app=app.replace(mk, open('src/stats.js').read()+'\n'+mk)
+app=app.replace(mk, open('src/stats.js').read()+'\n'+open('src/video.js').read()+'\n'+mk)
 js='\n'.join([open('src/fit.js').read(), open('src/route.js').read(), app]).replace('__VERSION__',ver)
 html=f'''<!DOCTYPE html>
 <html lang="sl">

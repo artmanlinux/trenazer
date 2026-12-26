@@ -203,6 +203,33 @@
   </div>
 </section>
 
+<dialog id="vidDlg" class="wide-dlg">
+  <div class="row between" style="flex-wrap:wrap"><div><h1 style="font-size:30px">Video poti</h1><div class="sub" id="vdName"></div></div><button class="btn" id="vdClose">Zapri</button></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,1fr);gap:16px">
+    <div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+      <div id="vdEmpty" class="empty" style="aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;background:#0d1014;border-radius:12px">Izberi video na desni.</div>
+      <video id="vdVid" class="hidden" controls muted playsinline preload="metadata" style="width:100%;aspect-ratio:16/9;background:#000;border-radius:12px"></video>
+      <div class="row" style="flex-wrap:wrap;gap:6px"><span class="sub" style="font-size:13px">Video:</span><button class="btn" data-seek="-5" style="height:34px">−5 s</button><button class="btn" data-seek="-1" style="height:34px">−1 s</button><button class="btn" data-seek="-0.1" style="height:34px">−1 sličica</button><button class="btn" data-seek="0.1" style="height:34px">+1 sličica</button><button class="btn" data-seek="1" style="height:34px">+1 s</button><button class="btn" data-seek="5" style="height:34px">+5 s</button></div>
+      <svg id="vdProf" viewBox="0 0 1000 120" preserveAspectRatio="none" style="width:100%;height:120px;background:#0d1014;border-radius:10px;cursor:pointer" aria-label="Profil poti, klikni za skok videa"></svg>
+      <div class="sub" style="font-size:13px" id="vdInfo"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px;min-width:0">
+      <div><div style="font-weight:600;margin-bottom:6px">1. Video</div><div id="vdList" style="display:flex;flex-direction:column;gap:6px;max-height:210px;overflow:auto"></div></div>
+      <svg id="vdMap" viewBox="0 0 220 170" style="width:100%;height:150px;background:#0d1014;border-radius:10px" aria-hidden="true"></svg>
+      <div><div style="font-weight:600;margin-bottom:6px">2. Uskladi z Karoojem</div>
+        <div class="sub" style="font-size:13px">Premakni video na prepoznaven trenutek (križišče, tabla) in preveri, ali je bela pika na obrisu na istem mestu. Če ni, premakni video glede na pot.</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><button class="btn" data-off="-1" style="height:34px">Video −1 s</button><button class="btn" data-off="-0.2" style="height:34px">−0,2 s</button><button class="btn" data-off="0.2" style="height:34px">+0,2 s</button><button class="btn" data-off="1" style="height:34px">Video +1 s</button><button class="btn" id="vdAutoB" style="height:34px">Samodejno iz časa</button></div>
+        <div class="sub" style="font-size:12px;margin-top:4px" id="vdOff"></div></div>
+      <div><div style="font-weight:600;margin-bottom:6px">3. Obreži pot (po želji)</div>
+        <div class="sub" style="font-size:13px" id="vdTrimInfo"></div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><span style="font-size:13px;width:60px">Začetek</span><span class="inp" style="width:100px"><input id="vdCut0" placeholder="3:00" aria-label="Začetek poti (min:s posnetka Karoo)"></span><button class="btn" id="vdCutNow0" style="height:34px">Ta trenutek videa</button></div>
+        <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><span style="font-size:13px;width:60px">Konec</span><span class="inp" style="width:100px"><input id="vdCut1" placeholder="do konca" aria-label="Konec poti (min:s posnetka Karoo)"></span><button class="btn" id="vdCutNow1" style="height:34px">Ta trenutek videa</button></div>
+        <div class="row" style="gap:6px;margin-top:6px"><button class="btn" id="vdCutGo">Obreži</button><button class="btn hidden" id="vdUndo">Prekliči obrezovanje</button></div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Čas vpiši kot minute:sekunde od začetka posnetka Karoo, npr. 3:00. Rdeče na profilu se odreže.</div></div>
+      <div class="row" style="margin-top:auto;justify-content:flex-end;gap:8px"><button class="btn danger" id="vdDel">Odstrani video</button><button class="btn primary" id="vdSave">Shrani video k poti</button></div>
+    </div>
+  </div>
+</dialog>
 <dialog id="impDlg">
   <h1 style="font-size:30px">Uvoz voženj s Karooja</h1>
   <div class="sub" id="impInfo"></div>
@@ -306,7 +333,7 @@
         </div>
       </div>
     </div>
-    <div class="wide"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Pogled od strani · naslednjih 200 m</span><span class="sub" style="font-size:13px" id="svNote"></span></div><canvas id="side" aria-label="Pogled od strani"></canvas></div>
+    <div class="wide" id="sideCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500" id="sideLab">Pogled od strani · naslednjih 200 m</span><span class="row" style="gap:10px"><span class="sub" style="font-size:13px" id="svNote"></span><button id="vidBtn" class="btn hidden" style="height:32px;padding:0 12px;font-size:13px">Pogled od strani</button></span></div><canvas id="side" aria-label="Pogled od strani"></canvas><video id="rVid" class="hidden" muted playsinline preload="auto" aria-label="Video poti"></video></div>
     <div class="wide hidden" id="woCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Potek vadbe</span><span class="sub" style="font-size:13px" id="woNote"></span></div><canvas id="wog" aria-label="Potek vadbe"></canvas></div>
     <div class="wide" id="profCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
       <div class="row"><span id="svAhead" style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednjih 500 m</span><div class="ahead" id="ahead" style="flex:1"></div></div>

@@ -242,3 +242,11 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .clr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) 150px minmax(0,.8fr);gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--card2)}
 .svgc{width:100%;display:block}
 #impDlg[open]{display:flex;flex-direction:column;gap:14px;max-width:640px}
+
+/* video poti */
+.rgrid.vid{grid-template-rows:minmax(250px,1.1fr) minmax(0,1.8fr) minmax(0,0.55fr)}
+#sideCard video{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:10px;background:#000}
+.vdi{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 12px;border-radius:10px;border:2px solid transparent;background:var(--card2);color:var(--ink)}
+.vdi.on{border-color:var(--acc)}
+#vidDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(1200px,96vw);max-height:94vh;overflow:auto}
+@media(max-width:900px){#vidDlg[open]>div:nth-child(2){grid-template-columns:1fr!important}}

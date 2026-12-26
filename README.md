@@ -50,6 +50,7 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - med vadbo: težavnost ±5 %, preskok intervala, preklop na način naklona, izenačevanje moči z merilcem moči;
   - vadba po izbrani poti ali po ravni krožni cesti;
   - po testu program izračuna FTP in ga ponudi v posodobitev.
+- **Video poti** (preizkusna različica): k poti iz Karooja dodaš video (npr. DJI Osmo Action), ki se med vožnjo predvaja tako hitro, kot voziš. Usklajevanje s Karoojem je samodejno iz časa snemanja, z ročnim popravkom; pot lahko obrežeš (npr. začetek brez signala GPS). Videi so na NAS-u v mapi za videe. Pri obratni smeri se video ne predvaja.
 - **Testni način** brez naprav (moč z drsnikom; pri vadbah sledi cilju).
 
 ## Namestitev na NAS (ZimaOS ali drug Docker)
@@ -66,6 +67,32 @@ Na NAS-u tečeta dva kontejnerja (`docker-compose.yml`):
 
 Nova verzija: v mapi `www` zamenjaš `trenazer.html` in pritisneš Ctrl + F5 (ob spremembi `server.js` še ponovno zaženeš `trenazer-app`). Podatki so v `/DATA/AppData/trenazer-https/podatki` (navadne JSON datoteke). V *Nastavitve → O programu* piše, ali se podatki shranjujejo na NAS.
 
+## Video poti
+
+1. Videe kopiraj na NAS v mapo `/DATA/Media/trenazer-video`. V Windows je to `\\<IP NAS-a>\Media\trenazer-video`.
+2. Če kamera posname H.265 (HEVC) ali če je posnetek razdeljen na več datotek, ga na NAS-u enkrat pretvori v H.264 (glej spodaj). Program pri vsakem videu pokaže, ali ga brskalnik predvaja.
+3. V programu odpri **Knjižnica → Poti**, izberi pot (FIT iz Karooja iste vožnje) in klikni **Dodaj video**. Izberi video, preveri usklajenost na prepoznavnem mestu in po želji obreži pot.
+
+Pretvorba enega videa (v terminalu NAS-a, prek SSH):
+
+```
+docker run --rm -v /DATA/Media/trenazer-video:/v lscr.io/linuxserver/ffmpeg \
+  -i /v/DJI_0001.MP4 -map_metadata 0 -an -c:v libx264 -preset veryfast -crf 22 \
+  -g 60 -pix_fmt yuv420p -movflags +faststart /v/pot.mp4
+```
+
+Več delov enega posnetka združiš tako, da najprej narediš seznam, nato pretvoriš:
+
+```
+cd /DATA/Media/trenazer-video
+printf "file '/v/DJI_0001.MP4'\nfile '/v/DJI_0002.MP4'\n" > seznam.txt
+docker run --rm -v /DATA/Media/trenazer-video:/v lscr.io/linuxserver/ffmpeg \
+  -f concat -safe 0 -i /v/seznam.txt -map_metadata 0 -an -c:v libx264 -preset veryfast \
+  -crf 22 -g 60 -pix_fmt yuv420p -movflags +faststart /v/pot.mp4
+```
+
+`-map_metadata 0` ohrani čas snemanja, da program video samodejno uskladi s Karoojem.
+
 ## Kje so podatki
 
 Če program odpreš z NAS-a (`server.js`), so vsi podatki na NAS-u in skupni vsem računalnikom: kolesarji, poti, vadbe, vožnje, nastavitve in nedokončane vožnje. Brskalnik hrani le kopijo za primer, ko NAS ni dosegljiv; vadiš lahko nemoteno, spremembe pa se samodejno pošljejo na NAS, ko je spet dosegljiv. Če ga odpreš kot datoteko, so samo v brskalniku tega računalnika. Na GitHub se podatki nikoli ne nalagajo.
@@ -81,6 +108,7 @@ Izvorne datoteke so v mapi `src/`:
 | `fit.js` | branje FIT datotek |
 | `route.js` | obdelava poti (glajenje višine, naklon) in fizika hitrosti |
 | `app.js` | program: zasloni, Bluetooth, vožnja |
+| `video.js` | video poti: predvajanje po hitrosti, usklajevanje, obrezovanje |
 | `stats.js` | statistika: forma, starost, priporočila, napredek, kakovost, poti, uvoz s Karooja |
 | `app.css` | izgled |
 | `body.html` | HTML zaslonov |
@@ -102,6 +130,6 @@ python3 src/build.py
 - [ ] Načrt treninga po tednih (npr. 8 tednov za dvig FTP ali hujšanje)
 
 **Drugo**
-- [ ] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja; videi v mapi na NAS-u)
+- [x] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja; videi v mapi na NAS-u)
 - [ ] Izvoz in uvoz vseh podatkov v eno datoteko (varnostna kopija)
 - [ ] Samodejni uvoz voženj s Hammerhead Dashboarda (uradni API; zaenkrat ročno)
