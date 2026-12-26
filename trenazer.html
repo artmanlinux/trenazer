@@ -280,6 +280,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .vfm b{font:700 44px/1.05 var(--num)}.vfm em{font-style:normal;font-size:14px;opacity:.8;margin-left:6px}
 #vfProf{width:100%;height:46px;display:block}
 @media(max-width:1000px){.vfMets{grid-template-columns:repeat(3,minmax(0,1fr))}.vfm b{font-size:34px}}
+#nmDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(560px,94vw)}
 
 </style>
 </head>
@@ -515,9 +516,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><span style="font-size:13px;width:60px">Konec</span><span class="inp" style="width:100px"><input id="vdCut1" placeholder="do konca" aria-label="Konec poti (min:s posnetka Karoo)"></span><button class="btn" id="vdCutNow1" style="height:34px">Ta trenutek videa</button></div>
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn" id="vdCutGo">Obreži</button><button class="btn hidden" id="vdUndo">Prekliči obrezovanje</button></div>
         <div class="sub" style="font-size:12px;margin-top:4px">Čas vpiši kot minute:sekunde od začetka posnetka Karoo, npr. 3:00. Rdeče na profilu se odreže.</div></div>
+      <label class="row hidden" id="vdRenL" style="gap:10px;font-size:14px"><input type="checkbox" id="vdRen" checked style="width:20px;height:20px;accent-color:var(--acc)"> <span>Video na NAS-u preimenuj v ime poti: <b id="vdRenN"></b></span></label>
       <div class="row" style="margin-top:auto;justify-content:flex-end;gap:8px"><button class="btn danger" id="vdDel">Odstrani video</button><button class="btn primary" id="vdSave">Shrani video k poti</button></div>
     </div>
   </div>
+</dialog>
+<dialog id="nmDlg">
+  <h1 style="font-size:30px">Ime poti</h1>
+  <div class="sub">Poimenuj pot, da jo boš lažje našel, npr. po krajih, skozi katere pelje. Ime lahko pozneje spremeniš v Knjižnici.</div>
+  <div id="nmList" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="nmNo">Pusti tako</button><button class="btn primary" id="nmGo">Shrani</button></div>
 </dialog>
 <dialog id="impDlg">
   <h1 style="font-size:30px">Uvoz voženj s Karooja</h1>
@@ -872,7 +880,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.27 · 26. 12. 2026';
+const APP_VERSION = '1.28 · 26. 12. 2026';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1182,7 +1190,7 @@ async function fillElevation(s) {
 function showLoadErr(msg) { $('loadErr').textContent = msg; toast(msg, 8000); }
 async function loadFiles(files) {
   $('loadErr').textContent = '';
-  let last = null;
+  let last = null; const added = [];
   for (const f of files) {
     try {
       let pts, note = '';
@@ -1204,11 +1212,12 @@ async function loadFiles(files) {
       if (fit0 != null) r.fit0 = fit0;
       const b = finishRoute(s, S.set.smooth);
       r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
-      await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r;
+      await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r; added.push(r);
     } catch (e) { showLoadErr(f.name + ': ' + e.message); }
   }
   if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name + (/brez višin/.test(last.file) ? ' · višin ni bilo mogoče prenesti, zato je pot ravna' : /modela terena/.test(last.file) ? ' · višine iz modela terena' : ''), 8000); }
   renderRouteSel(); renderRoutes(); renderTrainList();
+  if (added.length) askRouteNames(added);
 }
 $('file').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
 $('file2').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
@@ -1216,6 +1225,19 @@ const drop = $('drop');
 drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); loadFiles([...e.dataTransfer.files]); });
+
+// ob uvozu vpraša za ime poti (npr. Sava – Bogenšperk – Sava)
+function askRouteNames(rs) {
+  $('nmList').innerHTML = rs.map((r, i) => `<label class="field">${rs.length > 1 ? esc(r.file.split(' · ')[0]) : 'Ime poti'}<span class="inp"><input data-i="${i}" value="${esc(r.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava"></span><span class="sub" style="font-size:12px">${fmt(r.length / 1000)} km · ↑ ${thou(r.ascent)} m</span></label>`).join('');
+  $('nmDlg').showModal();
+  const inp = $('nmList').querySelector('input'); if (inp) { inp.focus(); inp.select(); }
+  $('nmGo').onclick = async () => {
+    for (const el of $('nmList').querySelectorAll('input')) { const r = rs[+el.dataset.i], v = el.value.trim(); if (v && v !== r.name) { r.name = v; await dbPut('routes', r); } }
+    $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList();
+  };
+}
+$('nmNo').addEventListener('click', () => $('nmDlg').close());
+$('nmList').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('nmGo').click(); } });
 
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
@@ -3168,12 +3190,13 @@ $('impFit').addEventListener('change', async (e) => {
     } catch (err) { IMP.push({ f, err: err.message }); }
   }
   $('impInfo').textContent = 'Vožnje bodo shranjene kolesarju ' + p.name + ' in štete v formo, rekorde in oceno FTP.';
-  $('impList').innerHTML = IMP.map((q) => q.err ? `<div class="note" style="color:#ff8a8d">${esc(q.f.name)}: ${esc(q.err)}</div>` : `<div class="note" style="flex-direction:column;gap:2px"><b>${esc(q.name)}</b><span class="sub">${dLong(q.R0.date)} · ${hms3(q.R0.time)} · ${fmt(q.R0.dist / 1000)} km · ↑ ${thou(q.R0.climbed)} m · ${q.R0.hasP ? 'z močjo' : q.R0.hasHr ? 'brez moči, obremenitev iz utripa' : 'brez moči in utripa'}${q.dup ? ' · <span style="color:#ffb23d">že uvožena, bo preskočena</span>' : ''}</span></div>`).join('');
+  $('impList').innerHTML = IMP.map((q) => q.err ? `<div class="note" style="color:#ff8a8d">${esc(q.f.name)}: ${esc(q.err)}</div>` : `<div class="note" style="flex-direction:column;gap:6px;align-items:stretch"><span class="inp"><input class="impNm" data-k="${IMP.indexOf(q)}" value="${esc(q.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava" aria-label="Ime vožnje in poti"></span><span class="sub">${dLong(q.R0.date)} · ${hms3(q.R0.time)} · ${fmt(q.R0.dist / 1000)} km · ↑ ${thou(q.R0.climbed)} m · ${q.R0.hasP ? 'z močjo' : q.R0.hasHr ? 'brez moči, obremenitev iz utripa' : 'brez moči in utripa'}${q.dup ? ' · <span style="color:#ffb23d">že uvožena, bo preskočena</span>' : ''}</span></div>`).join('');
   $('impGo').disabled = !IMP.some((q) => !q.err && !q.dup);
   $('impDlg').showModal();
 });
 $('impNo').addEventListener('click', () => $('impDlg').close());
 $('impGo').addEventListener('click', async () => {
+  document.querySelectorAll('#impList .impNm').forEach((el) => { const q = IMP[+el.dataset.k]; if (q && el.value.trim()) q.name = el.value.trim(); });
   $('impDlg').close();
   const p = prof(), asRoute = $('impRoute').checked; let n = 0, nr = 0; const newIds = [];
   for (const q of IMP) {
@@ -3295,6 +3318,14 @@ let vLoadT = null;
 for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (!VID.on || vLoadT) return; vLoadT = setTimeout(() => { vLoadT = null; const el = $('rVid'); if (VID.on && (el.seeking || el.readyState < 3)) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } }, ev === 'loadstart' ? 0 : 700); });
 for (const ev of ['playing', 'seeked', 'canplay', 'canplaythrough', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { clearTimeout(vLoadT); vLoadT = null; $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
 
+const vidSlug = (n) => String(n || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+|-+$/g, '').slice(0, 110);
+function vdRenUi() {
+  if (!VS) return;
+  const ext = ((VS.file || '').match(/\.(mp4|mov|m4v)$/i) || ['.mp4'])[0].toLowerCase(), want = vidSlug(VS.r.name) + ext;
+  const show = !!(VS.file && !VS.local && REMOTE.on && VS.file !== want && vidSlug(VS.r.name));
+  $('vdRenL').classList.toggle('hidden', !show); $('vdRenN').textContent = want; VS.renTo = show ? want : null;
+}
+
 /* ---------- usklajevanje in obrezovanje ---------- */
 let VS = null; // stanje okna za video
 async function openVideoDlg(r) {
@@ -3309,6 +3340,7 @@ async function openVideoDlg(r) {
   renderVdList(); vdLoad(); vdTrimUi();
 }
 function renderVdList() {
+  setTimeout(vdRenUi, 0);
   const hv = canHevc();
   const items = VS.list.map((q) => { const hevc = /hvc1|hev1/.test(q.codec || ''); return `<button class="vdi${q.name === VS.file && !VS.local ? ' on' : ''}" data-n="${esc(q.name)}"><b>${esc(q.name)}</b><span class="sub">${q.dur ? mmss(q.dur) + ' · ' : ''}${fmt(q.size / 1e9, 1)} GB${q.ct ? ' · posneto ' + new Date(q.ct * 1000).toLocaleString('sl-SI', { timeZone: 'UTC' }) : ''}${hevc ? ' · <span style="color:' + (hv ? '#9aa4ae' : '#ffb23d') + '">H.265' + (hv ? '' : ', ta brskalnik ga ne predvaja – pretvori') + '</span>' : q.codec ? ' · ' + esc(q.codec === 'avc1' ? 'H.264' : q.codec) : ''}</span></button>`; }).join('');
   $('vdList').innerHTML = (REMOTE.on ? (VS.dirOk === false ? '<div class="note" style="color:#ffb23d">Mapa za videe ni povezana s programom. Posodobi docker-compose po navodilih (mapa /video).</div>' : items || '<div class="sub">V mapi za videe ni nobenega videa (.mp4, .mov).</div>') : '<div class="sub">Program ni odprt z NAS-a, zato videov z NAS-a ne vidim.</div>')
@@ -3413,6 +3445,14 @@ async function vdSaveRoute(r, msg) {
 $('vdSave').addEventListener('click', async () => {
   const r = VS.r;
   if (!VS.file || VS.t0 == null) { toast('Najprej izberi video.'); return; }
+  if (VS.renTo && $('vdRen').checked) {
+    try {
+      const res = await fetch('api/video/' + encodeURIComponent(VS.file) + '?to=' + encodeURIComponent(VS.renTo), { method: 'POST' }); const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.status);
+      for (const q of S.routes) if (q !== r && q.video && q.video.file === VS.file) { q.video.file = j.name; await dbPut('routes', q); }
+      VS.file = j.name;
+    } catch (e) { toast('Preimenovanje videa ni uspelo (' + e.message + '). Video ostane z dosedanjim imenom.', 7000); }
+  }
   r.video = { file: VS.file, t0: Math.round(VS.t0 * 10) / 10 };
   if (VS.local) S.vidLocal[r.id] = VS.local;
   await vdSaveRoute(r); $('vidDlg').close(); $('vdVid').pause();
@@ -3547,7 +3587,7 @@ function nasPickVid(files) {
     ${free != null && tot * 1.3 > free ? `<div class="note" style="color:#ff8a8d">Na NAS-u je prosto samo ${gb(free)}, potrebno pa je približno ${gb(tot * 1.3)}.</div>` : ''}
     <label class="row" style="gap:10px;font-size:15px"><input type="checkbox" id="uvConv" ${NAS.sys.ffmpeg ? 'checked' : 'disabled'} style="width:20px;height:20px;accent-color:var(--acc)"> Po nalaganju pretvori za trenažer${VIDF.length > 1 ? ' in združi v en video' : ''}</label>
     <div class="fields"><label class="field">Kakovost<select id="uvFps" class="inp" style="height:44px;color:var(--ink)"><option value="60" selected>60 sličic · 1080p (priporočeno)</option><option value="30">30 sličic · 1080p (najmanjši)</option><option value="0">Sličice kot kamera (npr. 120)</option></select></label>
-      <label class="field">Ime novega videa<span class="inp"><input id="uvName" value="${esc(base)}-trenazer"><span>.mp4</span></span></label></div>
+      <label class="field">Ime novega videa<span class="inp"><input id="uvName" list="uvRoutes" value="${esc(base)}-trenazer" placeholder="npr. ime poti"><span>.mp4</span></span><datalist id="uvRoutes">${S.routes.map((r) => `<option value="${esc(vidSlug(r.name))}">${esc(r.name)}</option>`).join('')}</datalist><span class="sub" style="font-size:12px">Izbereš lahko ime ene od poti.</span></label></div>
     <label class="row" style="gap:10px;font-size:15px"><input type="checkbox" id="uvDel" checked style="width:20px;height:20px;accent-color:var(--acc)"> Po uspešni pretvorbi izbriši originalne datoteke</label>
     <div class="sub" style="font-size:12px">Ocena: nalaganje po omrežnem kablu približno ${dur3(tot / 80e6)}, po WiFi lahko večkrat dlje. Pretvorba na NAS-u traja približno 2–4-krat dlje od videa.</div>
     <button class="btn primary big" id="uvGo">Naloži${NAS.sys.ffmpeg ? ' in pretvori' : ''}</button>`;

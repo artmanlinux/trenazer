@@ -642,12 +642,13 @@ $('impFit').addEventListener('change', async (e) => {
     } catch (err) { IMP.push({ f, err: err.message }); }
   }
   $('impInfo').textContent = 'Vožnje bodo shranjene kolesarju ' + p.name + ' in štete v formo, rekorde in oceno FTP.';
-  $('impList').innerHTML = IMP.map((q) => q.err ? `<div class="note" style="color:#ff8a8d">${esc(q.f.name)}: ${esc(q.err)}</div>` : `<div class="note" style="flex-direction:column;gap:2px"><b>${esc(q.name)}</b><span class="sub">${dLong(q.R0.date)} · ${hms3(q.R0.time)} · ${fmt(q.R0.dist / 1000)} km · ↑ ${thou(q.R0.climbed)} m · ${q.R0.hasP ? 'z močjo' : q.R0.hasHr ? 'brez moči, obremenitev iz utripa' : 'brez moči in utripa'}${q.dup ? ' · <span style="color:#ffb23d">že uvožena, bo preskočena</span>' : ''}</span></div>`).join('');
+  $('impList').innerHTML = IMP.map((q) => q.err ? `<div class="note" style="color:#ff8a8d">${esc(q.f.name)}: ${esc(q.err)}</div>` : `<div class="note" style="flex-direction:column;gap:6px;align-items:stretch"><span class="inp"><input class="impNm" data-k="${IMP.indexOf(q)}" value="${esc(q.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava" aria-label="Ime vožnje in poti"></span><span class="sub">${dLong(q.R0.date)} · ${hms3(q.R0.time)} · ${fmt(q.R0.dist / 1000)} km · ↑ ${thou(q.R0.climbed)} m · ${q.R0.hasP ? 'z močjo' : q.R0.hasHr ? 'brez moči, obremenitev iz utripa' : 'brez moči in utripa'}${q.dup ? ' · <span style="color:#ffb23d">že uvožena, bo preskočena</span>' : ''}</span></div>`).join('');
   $('impGo').disabled = !IMP.some((q) => !q.err && !q.dup);
   $('impDlg').showModal();
 });
 $('impNo').addEventListener('click', () => $('impDlg').close());
 $('impGo').addEventListener('click', async () => {
+  document.querySelectorAll('#impList .impNm').forEach((el) => { const q = IMP[+el.dataset.k]; if (q && el.value.trim()) q.name = el.value.trim(); });
   $('impDlg').close();
   const p = prof(), asRoute = $('impRoute').checked; let n = 0, nr = 0; const newIds = [];
   for (const q of IMP) {

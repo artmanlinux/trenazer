@@ -229,9 +229,16 @@
         <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px"><span style="font-size:13px;width:60px">Konec</span><span class="inp" style="width:100px"><input id="vdCut1" placeholder="do konca" aria-label="Konec poti (min:s posnetka Karoo)"></span><button class="btn" id="vdCutNow1" style="height:34px">Ta trenutek videa</button></div>
         <div class="row" style="gap:6px;margin-top:6px"><button class="btn" id="vdCutGo">Obreži</button><button class="btn hidden" id="vdUndo">Prekliči obrezovanje</button></div>
         <div class="sub" style="font-size:12px;margin-top:4px">Čas vpiši kot minute:sekunde od začetka posnetka Karoo, npr. 3:00. Rdeče na profilu se odreže.</div></div>
+      <label class="row hidden" id="vdRenL" style="gap:10px;font-size:14px"><input type="checkbox" id="vdRen" checked style="width:20px;height:20px;accent-color:var(--acc)"> <span>Video na NAS-u preimenuj v ime poti: <b id="vdRenN"></b></span></label>
       <div class="row" style="margin-top:auto;justify-content:flex-end;gap:8px"><button class="btn danger" id="vdDel">Odstrani video</button><button class="btn primary" id="vdSave">Shrani video k poti</button></div>
     </div>
   </div>
+</dialog>
+<dialog id="nmDlg">
+  <h1 style="font-size:30px">Ime poti</h1>
+  <div class="sub">Poimenuj pot, da jo boš lažje našel, npr. po krajih, skozi katere pelje. Ime lahko pozneje spremeniš v Knjižnici.</div>
+  <div id="nmList" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="nmNo">Pusti tako</button><button class="btn primary" id="nmGo">Shrani</button></div>
 </dialog>
 <dialog id="impDlg">
   <h1 style="font-size:30px">Uvoz voženj s Karooja</h1>

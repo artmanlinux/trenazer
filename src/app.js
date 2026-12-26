@@ -310,7 +310,7 @@ async function fillElevation(s) {
 function showLoadErr(msg) { $('loadErr').textContent = msg; toast(msg, 8000); }
 async function loadFiles(files) {
   $('loadErr').textContent = '';
-  let last = null;
+  let last = null; const added = [];
   for (const f of files) {
     try {
       let pts, note = '';
@@ -332,11 +332,12 @@ async function loadFiles(files) {
       if (fit0 != null) r.fit0 = fit0;
       const b = finishRoute(s, S.set.smooth);
       r.length = b.length; r.ascent = b.ascent; r.maxGrade = b.maxGrade;
-      await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r;
+      await dbPut('routes', r); S.routes.push(r); built.set(r.id + '|0|' + S.set.smooth, b); last = r; added.push(r);
     } catch (e) { showLoadErr(f.name + ': ' + e.message); }
   }
   if (last) { S.set.routeId = last.id; S.set.startKm = 0; S.rsel = last.id; saveSet(); toast('Pot naložena: ' + last.name + (/brez višin/.test(last.file) ? ' · višin ni bilo mogoče prenesti, zato je pot ravna' : /modela terena/.test(last.file) ? ' · višine iz modela terena' : ''), 8000); }
   renderRouteSel(); renderRoutes(); renderTrainList();
+  if (added.length) askRouteNames(added);
 }
 $('file').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
 $('file2').addEventListener('change', (e) => { loadFiles([...e.target.files]); e.target.value = ''; });
@@ -344,6 +345,19 @@ const drop = $('drop');
 drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
 drop.addEventListener('dragleave', () => drop.classList.remove('over'));
 drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); loadFiles([...e.dataTransfer.files]); });
+
+// ob uvozu vpraša za ime poti (npr. Sava – Bogenšperk – Sava)
+function askRouteNames(rs) {
+  $('nmList').innerHTML = rs.map((r, i) => `<label class="field">${rs.length > 1 ? esc(r.file.split(' · ')[0]) : 'Ime poti'}<span class="inp"><input data-i="${i}" value="${esc(r.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava"></span><span class="sub" style="font-size:12px">${fmt(r.length / 1000)} km · ↑ ${thou(r.ascent)} m</span></label>`).join('');
+  $('nmDlg').showModal();
+  const inp = $('nmList').querySelector('input'); if (inp) { inp.focus(); inp.select(); }
+  $('nmGo').onclick = async () => {
+    for (const el of $('nmList').querySelectorAll('input')) { const r = rs[+el.dataset.i], v = el.value.trim(); if (v && v !== r.name) { r.name = v; await dbPut('routes', r); } }
+    $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList();
+  };
+}
+$('nmNo').addEventListener('click', () => $('nmDlg').close());
+$('nmList').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('nmGo').click(); } });
 
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];

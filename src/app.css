@@ -271,3 +271,4 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .vfm b{font:700 44px/1.05 var(--num)}.vfm em{font-style:normal;font-size:14px;opacity:.8;margin-left:6px}
 #vfProf{width:100%;height:46px;display:block}
 @media(max-width:1000px){.vfMets{grid-template-columns:repeat(3,minmax(0,1fr))}.vfm b{font-size:34px}}
+#nmDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(560px,94vw)}

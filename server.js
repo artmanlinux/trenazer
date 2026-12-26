@@ -9,7 +9,7 @@
 //   /video/<ime>           -> video (s podporo za skakanje po posnetku)
 //   /api/sys               -> stanje NAS-a (verziji, ffmpeg, prostor, ali se da pisati v mape)
 //   /api/upload/video?name -> PUT: nalaganje videa
-//   /api/video/<ime>       -> DELETE: izbris videa
+//   /api/video/<ime>       -> DELETE: izbris videa / POST ?to=<novo ime>: preimenovanje
 //   /api/convert           -> POST { inputs, out, fps, crf, del }: pretvorba videa (ffmpeg, v ozadju)
 //   /api/jobs[/<id>]       -> GET seznam pretvorb / DELETE prekliči
 //   /api/upload/app?file   -> PUT: nova verzija trenazer.html ali server.js (preveri, shrani prejšnjo)
@@ -24,7 +24,7 @@ const WWW = process.env.WWW || '/srv';
 const DATA = process.env.DATA || '/data';
 const PORT = +(process.env.PORT || 8080);
 const VIDEO = process.env.VIDEO || '/video';
-const VERSION = '3';
+const VERSION = '4';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const COLS = ['routes', 'rides'];
 const okId = (s) => /^[A-Za-z0-9_.-]{1,80}$/.test(s) && !s.startsWith('.');
@@ -158,6 +158,18 @@ async function manage(req, res, kind, name, url) {
     try { await streamTo(req, tmp); } catch (e) { try { fs.unlinkSync(tmp); } catch (e2) { } return send(res, 400, { error: 'nalaganje ni uspelo: ' + e.message }); }
     fs.renameSync(tmp, path.join(VIDEO, n));
     return send(res, 200, { ok: true, name: n, info: videoInfo(path.join(VIDEO, n)) });
+  }
+  if (kind === 'video' && name && req.method === 'POST') {
+    if (!/^[^/\\]{1,200}$/.test(name) || name.startsWith('.')) return send(res, 400, { error: 'ime' });
+    let to = cleanName(url.searchParams.get('to')); if (!to) return send(res, 400, { error: 'novo ime' });
+    const ext = (name.match(/\.(mp4|mov|m4v)$/i) || ['.mp4'])[0]; if (!/\.(mp4|mov|m4v)$/i.test(to)) to += ext.toLowerCase();
+    const f = path.join(VIDEO, name), t = path.join(VIDEO, to);
+    if (!fs.existsSync(f)) return send(res, 404, { error: 'ni' });
+    if (to === name) return send(res, 200, { ok: true, name: to });
+    if (fs.existsSync(t)) return send(res, 409, { error: 'video z imenom ' + to + ' že obstaja' });
+    if (JOBS.some((j) => (j.st === 'run' || j.st === 'wait') && (j.inputs.includes(name) || j.out === name))) return send(res, 409, { error: 'video se pretvarja' });
+    if (!canWrite(VIDEO)) return send(res, 403, { error: 'mapa za videe je samo za branje' });
+    fs.renameSync(f, t); return send(res, 200, { ok: true, name: to });
   }
   if (kind === 'video' && name && req.method === 'DELETE') {
     if (!/^[^/\\]{1,200}$/.test(name) || name.startsWith('.') || !/\.(mp4|mov|m4v)$/i.test(name)) return send(res, 400, { error: 'ime' });

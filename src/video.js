@@ -98,6 +98,14 @@ let vLoadT = null;
 for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (!VID.on || vLoadT) return; vLoadT = setTimeout(() => { vLoadT = null; const el = $('rVid'); if (VID.on && (el.seeking || el.readyState < 3)) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } }, ev === 'loadstart' ? 0 : 700); });
 for (const ev of ['playing', 'seeked', 'canplay', 'canplaythrough', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { clearTimeout(vLoadT); vLoadT = null; $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
 
+const vidSlug = (n) => String(n || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+|-+$/g, '').slice(0, 110);
+function vdRenUi() {
+  if (!VS) return;
+  const ext = ((VS.file || '').match(/\.(mp4|mov|m4v)$/i) || ['.mp4'])[0].toLowerCase(), want = vidSlug(VS.r.name) + ext;
+  const show = !!(VS.file && !VS.local && REMOTE.on && VS.file !== want && vidSlug(VS.r.name));
+  $('vdRenL').classList.toggle('hidden', !show); $('vdRenN').textContent = want; VS.renTo = show ? want : null;
+}
+
 /* ---------- usklajevanje in obrezovanje ---------- */
 let VS = null; // stanje okna za video
 async function openVideoDlg(r) {
@@ -112,6 +120,7 @@ async function openVideoDlg(r) {
   renderVdList(); vdLoad(); vdTrimUi();
 }
 function renderVdList() {
+  setTimeout(vdRenUi, 0);
   const hv = canHevc();
   const items = VS.list.map((q) => { const hevc = /hvc1|hev1/.test(q.codec || ''); return `<button class="vdi${q.name === VS.file && !VS.local ? ' on' : ''}" data-n="${esc(q.name)}"><b>${esc(q.name)}</b><span class="sub">${q.dur ? mmss(q.dur) + ' · ' : ''}${fmt(q.size / 1e9, 1)} GB${q.ct ? ' · posneto ' + new Date(q.ct * 1000).toLocaleString('sl-SI', { timeZone: 'UTC' }) : ''}${hevc ? ' · <span style="color:' + (hv ? '#9aa4ae' : '#ffb23d') + '">H.265' + (hv ? '' : ', ta brskalnik ga ne predvaja – pretvori') + '</span>' : q.codec ? ' · ' + esc(q.codec === 'avc1' ? 'H.264' : q.codec) : ''}</span></button>`; }).join('');
   $('vdList').innerHTML = (REMOTE.on ? (VS.dirOk === false ? '<div class="note" style="color:#ffb23d">Mapa za videe ni povezana s programom. Posodobi docker-compose po navodilih (mapa /video).</div>' : items || '<div class="sub">V mapi za videe ni nobenega videa (.mp4, .mov).</div>') : '<div class="sub">Program ni odprt z NAS-a, zato videov z NAS-a ne vidim.</div>')
@@ -216,6 +225,14 @@ async function vdSaveRoute(r, msg) {
 $('vdSave').addEventListener('click', async () => {
   const r = VS.r;
   if (!VS.file || VS.t0 == null) { toast('Najprej izberi video.'); return; }
+  if (VS.renTo && $('vdRen').checked) {
+    try {
+      const res = await fetch('api/video/' + encodeURIComponent(VS.file) + '?to=' + encodeURIComponent(VS.renTo), { method: 'POST' }); const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.status);
+      for (const q of S.routes) if (q !== r && q.video && q.video.file === VS.file) { q.video.file = j.name; await dbPut('routes', q); }
+      VS.file = j.name;
+    } catch (e) { toast('Preimenovanje videa ni uspelo (' + e.message + '). Video ostane z dosedanjim imenom.', 7000); }
+  }
   r.video = { file: VS.file, t0: Math.round(VS.t0 * 10) / 10 };
   if (VS.local) S.vidLocal[r.id] = VS.local;
   await vdSaveRoute(r); $('vidDlg').close(); $('vdVid').pause();
