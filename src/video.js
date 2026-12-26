@@ -42,14 +42,15 @@ function vidTick() {
   if (VID.full) vfHud();
   if (!VID.on || (!VID.show && !VID.full)) return;
   const v = $('rVid'); if (v.readyState < 2 || !isFinite(v.duration)) return;
-  const T = vidT(R.x), sp = R.v * R.k;
+  const T = vidT(R.x), sp = R.v * R.k, now = performance.now();
   if (T < 0 || T > v.duration - 0.05) { if (!v.paused) v.pause(); return; }
-  if (R.paused || sp < 0.4) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - T) > 0.4) v.currentTime = T; return; }
+  if (v.seeking) return; // počakaj, da se skok konča (sicer se skoki nalagajo drug na drugega)
+  if (R.paused || sp < 0.4) { if (!v.paused) v.pause(); if (Math.abs(v.currentTime - T) > 1 && now - (VID.lastSeek || 0) > 1500) { v.currentTime = T; VID.lastSeek = now; } return; }
   const s = R.route.s, dt = timeAtX(s, R.x + 20) - timeAtX(s, R.x - 20), rec = dt > 0 ? 40 / dt : 10;
   const drift = v.currentTime - T;
-  if (Math.abs(drift) > 2.5) { v.currentTime = T; return; } // npr. postanek pri snemanju: skoči čez
-  let rate = clamp(sp / Math.max(0.5, rec) * clamp(1 - drift * 0.6, 0.5, 1.6), 0.1, 4);
-  const now = performance.now();
+  // skoči samo ob velikem odstopanju (npr. postanek pri snemanju) in največ vsake 4 s; manjše odstopanje popravlja hitrost predvajanja
+  if (Math.abs(drift) > 6 && now - (VID.lastSeek || 0) > 4000) { v.currentTime = T + Math.min(1, sp / Math.max(0.5, rec)) * 0.3; VID.lastSeek = now; return; }
+  let rate = clamp(sp / Math.max(0.5, rec) * clamp(1 - drift * 0.35, 0.6, 1.8), 0.1, 4);
   if (Math.abs(rate - VID.lastRate) / VID.lastRate > 0.03 && now - VID.lastSet > 250) { v.playbackRate = rate; VID.lastRate = rate; VID.lastSet = now; }
   if (v.paused) v.play().catch(() => { });
 }
@@ -93,14 +94,15 @@ $('vfMinus').addEventListener('click', () => $('strMinus').click());
 $('vfPlus').addEventListener('click', () => $('strPlus').click());
 document.addEventListener('keydown', (e) => { if (VID.full && e.key === 'Escape') vidFull(false); });
 // nalaganje: napis namesto črnega zaslona
-for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (VID.on) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } });
-for (const ev of ['playing', 'seeked', 'canplay', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
+let vLoadT = null;
+for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (!VID.on || vLoadT) return; vLoadT = setTimeout(() => { vLoadT = null; const el = $('rVid'); if (VID.on && (el.seeking || el.readyState < 3)) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } }, ev === 'loadstart' ? 0 : 700); });
+for (const ev of ['playing', 'seeked', 'canplay', 'canplaythrough', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { clearTimeout(vLoadT); vLoadT = null; $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
 
 /* ---------- usklajevanje in obrezovanje ---------- */
 let VS = null; // stanje okna za video
 async function openVideoDlg(r) {
   if (!hasTime(r)) { toast('Ta pot nima časov točk (npr. GPX brez časa). Video lahko dodaš samo poti iz FIT datoteke s Karooja.', 8000); return; }
-  VS = { r, t0: r.video ? r.video.t0 : null, file: r.video ? r.video.file : null, list: [], local: S.vidLocal[r.id] || null, cut0: null, cut1: null };
+  VS = { r, t0: r.video ? r.video.t0 : null, file: r.video ? r.video.file : null, list: [], local: S.vidLocal[r.id] || null, cut0: null, cut1: null, fixed: !!r.video };
   $('vdName').textContent = r.name;
   $('vdList').innerHTML = '<div class="sub">Iščem videe na NAS-u …</div>';
   $('vidDlg').showModal();
@@ -114,7 +116,7 @@ function renderVdList() {
   const items = VS.list.map((q) => { const hevc = /hvc1|hev1/.test(q.codec || ''); return `<button class="vdi${q.name === VS.file && !VS.local ? ' on' : ''}" data-n="${esc(q.name)}"><b>${esc(q.name)}</b><span class="sub">${q.dur ? mmss(q.dur) + ' · ' : ''}${fmt(q.size / 1e9, 1)} GB${q.ct ? ' · posneto ' + new Date(q.ct * 1000).toLocaleString('sl-SI', { timeZone: 'UTC' }) : ''}${hevc ? ' · <span style="color:' + (hv ? '#9aa4ae' : '#ffb23d') + '">H.265' + (hv ? '' : ', ta brskalnik ga ne predvaja – pretvori') + '</span>' : q.codec ? ' · ' + esc(q.codec === 'avc1' ? 'H.264' : q.codec) : ''}</span></button>`; }).join('');
   $('vdList').innerHTML = (REMOTE.on ? (VS.dirOk === false ? '<div class="note" style="color:#ffb23d">Mapa za videe ni povezana s programom. Posodobi docker-compose po navodilih (mapa /video).</div>' : items || '<div class="sub">V mapi za videe ni nobenega videa (.mp4, .mov).</div>') : '<div class="sub">Program ni odprt z NAS-a, zato videov z NAS-a ne vidim.</div>')
     + `<label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Izberi video z računalnika (samo za preizkus)<input type="file" id="vdLocal" accept="video/*" hidden></label>`;
-  $('vdList').querySelectorAll('.vdi').forEach((b) => b.addEventListener('click', () => { VS.file = b.dataset.n; VS.local = null; VS.info = VS.list.find((q) => q.name === VS.file); if (VS.t0 == null || !VS.fixed) vdAuto(true); renderVdList(); vdLoad(); }));
+  $('vdList').querySelectorAll('.vdi').forEach((b) => b.addEventListener('click', () => { VS.file = b.dataset.n; VS.local = null; VS.info = VS.list.find((q) => q.name === VS.file); if (VS.t0 == null || !VS.fixed) vdAuto(true); else toast('Zamik ostane ' + $('vdOffIn').value + ' (kot pri prejšnjem videu). Za novega izračunaj s »Samodejno iz časa«.', 6000); renderVdList(); vdLoad(); }));
   $('vdLocal').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; VS.local = URL.createObjectURL(f); VS.file = f.name; VS.info = null; if (VS.t0 == null) VS.t0 = VS.r.fit0 != null ? VS.r.fit0 : VS.r.s.time[0]; renderVdList(); vdLoad(); toast('Video z računalnika se uporabi samo do zaprtja programa. Za stalno ga kopiraj v mapo za videe na NAS-u.', 7000); });
 }
 // samodejni zamik iz časa snemanja videa (kamera pogosto zapiše lokalni čas kot UTC, zato preizkusi več pasov)
