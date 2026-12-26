@@ -117,6 +117,10 @@ python3 src/build.py
 - [ ] Načrt treninga po tednih (npr. 8 tednov za dvig FTP ali hujšanje)
 
 **Drugo**
+- [ ] Aplikacija za Android (APK): obstoječi program v Capacitorju, Bluetooth prek Androida, podatki na NAS-u, APK izdela GitHub
+- [ ] Rekord na vzponu med vožnjo (najboljši čas in razlika v živo)
+- [ ] PIN za zavihek NAS
+- [ ] Predpomnilnik za dolge videe (nekaj deset sekund vnaprej)
 - [x] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja; videi v mapi na NAS-u)
 - [ ] Izvoz in uvoz vseh podatkov v eno datoteko (varnostna kopija)
 - [ ] Samodejni uvoz voženj s Hammerhead Dashboarda (uradni API; zaenkrat ročno)
