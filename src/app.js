@@ -1411,6 +1411,16 @@ function resumeRide(d, saveOnly) {
 $('end').addEventListener('click', () => { if (R.on) $('endDlg').showModal(); });
 $('endBack').addEventListener('click', () => $('endDlg').close());
 $('endSave').addEventListener('click', () => { $('endDlg').close(); finish(false); });
+$('endDiscard').addEventListener('click', () => {
+  const btn = $('endDiscard');
+  if (!btn.dataset.armed) { btn.dataset.armed = 1; btn.textContent = 'Vožnja se ne bo shranila. Klikni še enkrat'; setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = 'Končaj brez shranjevanja'; } }, 4000); return; }
+  delete btn.dataset.armed; btn.textContent = 'Končaj brez shranjevanja';
+  $('endDlg').close();
+  R.on = false; clearInterval(R.iv); clearResume(R.p.id);
+  if (BT.tr.ctrl) { lastSent = null; lastSentT = 0; R.ctl = 'sim'; sendGrade(0); }
+  try { document.fullscreenElement && document.exitFullscreen(); } catch (e) { }
+  renderAll(); showView('train'); toast('Vožnja ni shranjena.', 4000);
+});
 $('endLater').addEventListener('click', () => {
   $('endDlg').close(); saveResume(true);
   R.on = false; clearInterval(R.iv);
