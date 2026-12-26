@@ -254,11 +254,32 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 /* video poti */
 .rgrid.vid{grid-template-rows:minmax(250px,1.1fr) minmax(0,1.8fr) minmax(0,0.55fr)}
-#sideCard video{flex:1;min-height:0;width:100%;object-fit:cover;border-radius:10px;background:#000}
+#vidWrap{flex:1;min-height:0;position:relative;border-radius:10px;overflow:hidden;background:#000}
+#vidWrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .vdi{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 12px;border-radius:10px;border:2px solid transparent;background:var(--card2);color:var(--ink)}
 .vdi.on{border-color:var(--acc)}
 #vidDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(1200px,96vw);max-height:94vh;overflow:auto}
 @media(max-width:900px){#vidDlg[open]>div:nth-child(2){grid-template-columns:1fr!important}}
+
+.vload{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(13,16,20,.8);color:#fff;padding:10px 18px;border-radius:12px;font:600 16px Inter,sans-serif;pointer-events:none}
+#vfull{position:fixed;inset:0;z-index:40;background:#000;color:#fff}
+#vfBox{position:absolute;inset:0}#vfBox video{width:100%;height:100%;object-fit:cover;display:block}
+.vfTop{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:18px 24px 40px;background:linear-gradient(180deg,rgba(0,0,0,.65),rgba(0,0,0,0))}
+.vfName{font:700 26px/1.1 var(--num);text-shadow:0 2px 6px #000}.vfKm{font-size:15px;opacity:.9;text-shadow:0 1px 4px #000}
+.vfG{display:flex;flex-direction:column;align-items:center;min-width:170px;padding:10px 20px;border-radius:16px;color:#0d1014;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+.vfG small{font:600 13px Inter,sans-serif}.vfG b{font:700 54px/1 var(--num)}.vfG span{font:600 13px Inter,sans-serif;opacity:.85}
+.vfR{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.vfb{height:42px;padding:0 16px;border-radius:12px;border:0;background:rgba(22,27,33,.8);color:#fff;font:600 15px Inter,sans-serif}
+.vfb.red{background:var(--red)}
+.vfStr{display:flex;align-items:center;gap:4px;background:rgba(22,27,33,.8);border-radius:12px;padding:4px;font:500 14px Inter,sans-serif}
+.vfStr button{width:36px;height:34px;border-radius:9px;border:0;background:#2c343e;color:#fff;font-size:18px}.vfStr span{padding:0 6px;white-space:nowrap}
+.vfBot{position:absolute;left:0;right:0;bottom:0;padding:50px 24px 16px;background:linear-gradient(0deg,rgba(0,0,0,.75),rgba(0,0,0,0));display:flex;flex-direction:column;gap:10px}
+.vfMets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.vfm{background:rgba(13,16,20,.55);border-radius:14px;padding:8px 14px;backdrop-filter:blur(4px)}
+.vfm small{display:flex;justify-content:space-between;font:500 13px Inter,sans-serif;opacity:.85}.vfm small i{font-style:normal;font-weight:600}
+.vfm b{font:700 44px/1.05 var(--num)}.vfm em{font-style:normal;font-size:14px;opacity:.8;margin-left:6px}
+#vfProf{width:100%;height:46px;display:block}
+@media(max-width:1000px){.vfMets{grid-template-columns:repeat(3,minmax(0,1fr))}.vfm b{font-size:34px}}
 
 </style>
 </head>
@@ -599,7 +620,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         </div>
       </div>
     </div>
-    <div class="wide" id="sideCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500" id="sideLab">Pogled od strani · naslednjih 200 m</span><span class="row" style="gap:10px"><span class="sub" style="font-size:13px" id="svNote"></span><button id="vidBtn" class="btn hidden" style="height:32px;padding:0 12px;font-size:13px">Pogled od strani</button></span></div><canvas id="side" aria-label="Pogled od strani"></canvas><video id="rVid" class="hidden" muted playsinline preload="auto" aria-label="Video poti"></video></div>
+    <div class="wide" id="sideCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500" id="sideLab">Pogled od strani · naslednjih 200 m</span><span class="row" style="gap:10px"><span class="sub" style="font-size:13px" id="svNote"></span><button id="vidFullB" class="btn primary hidden" style="height:32px;padding:0 12px;font-size:13px">⛶ Zaslon z videom</button><button id="vidBtn" class="btn hidden" style="height:32px;padding:0 12px;font-size:13px">Pogled od strani</button></span></div><canvas id="side" aria-label="Pogled od strani"></canvas><div id="vidWrap" class="hidden"><video id="rVid" muted playsinline preload="auto" aria-label="Video poti"></video><div id="vLoad" class="vload hidden">Nalagam video …</div></div></div>
     <div class="wide hidden" id="woCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Potek vadbe</span><span class="sub" style="font-size:13px" id="woNote"></span></div><canvas id="wog" aria-label="Potek vadbe"></canvas></div>
     <div class="wide" id="profCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
       <div class="row"><span id="svAhead" style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednjih 500 m</span><div class="ahead" id="ahead" style="flex:1"></div></div>
@@ -607,6 +628,29 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   </div>
 </section>
 
+<div id="vfull" class="hidden" role="region" aria-label="Video čez cel zaslon">
+  <div id="vfBox"></div>
+  <div class="vfTop">
+    <div class="vfL"><div class="vfName" id="vfName"></div><div class="vfKm" id="vfKm"></div></div>
+    <div class="vfG" id="vfG"><small>Naklon</small><b id="vfGv">0,0 %</b><span id="vfGn"></span></div>
+    <div class="vfR">
+      <span class="vfStr"><button id="vfMinus" aria-label="Manj">−</button><span id="vfStrL">Jakost</span><button id="vfPlus" aria-label="Več">+</button></span>
+      <button id="vfPause" class="vfb">Pavza</button><button id="vfEnd" class="vfb red">Končaj</button><button id="vfExit" class="vfb">Navaden zaslon</button>
+    </div>
+  </div>
+  <div class="vfBot">
+    <div class="vfMets">
+      <div class="vfm"><small>Moč <i id="vfPz"></i></small><b id="vfP">–</b><em>W</em></div>
+      <div class="vfm"><small>Srčni utrip <i id="vfHz"></i></small><b id="vfH">–</b><em>utr/min</em></div>
+      <div class="vfm"><small>Hitrost</small><b id="vfS">–</b><em>km/h</em></div>
+      <div class="vfm"><small>Kadenca</small><b id="vfC">–</b><em>obr/min</em></div>
+      <div class="vfm"><small>Čas</small><b id="vfT">0:00</b></div>
+      <div class="vfm"><small>Razdalja</small><b id="vfD">0,0</b><em id="vfDt"></em></div>
+    </div>
+    <svg id="vfProf" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="vfClip"><rect id="vfClipR" x="0" y="0" width="0" height="60"/></clipPath></defs><path id="vfPa" fill="#ffffff" opacity=".25"/><path id="vfPb" fill="#ffc93c" opacity=".9" clip-path="url(#vfClip)"/><line id="vfMk" x1="0" x2="0" y1="0" y2="60" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+  </div>
+  <div id="vLoad2" class="vload hidden">Nalagam video …</div>
+</div>
 <dialog id="endDlg">
   <h1 style="font-size:32px">Končaj vožnjo?</h1>
   <div class="sub" style="margin-top:6px">Če moraš samo za nekaj časa stran, izberi »Prekini«. Vožnjo boš lahko nadaljeval točno tam, kjer si ostal, tudi po zaprtju programa.</div>
@@ -826,7 +870,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.24 · 26. 12. 2026';
+const APP_VERSION = '1.25 · 26. 12. 2026';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1079,7 +1123,8 @@ function renderRouteSel() {
     <div class="stats3"><div><small>Do cilja</small><b id="spKm"></b></div><div><small>Vzpon do cilja</small><b id="spUp"></b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
     <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
     <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)"></b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
-    <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`;
+    <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`
+    + (r.video ? `<div class="row between" style="flex-wrap:wrap;gap:8px;background:var(--card2);border-radius:12px;padding:8px 12px"><span style="font-size:14px">🎬 Zaslon med vožnjo</span>${S.set.rev ? '<span class="sub" style="font-size:13px">video se pri obratni smeri ne predvaja</span>' : `<div class="seg" id="vsSeg"><button data-v="video" class="${S.set.vscreen !== 'classic' ? 'on' : ''}">Z videom</button><button data-v="classic" class="${S.set.vscreen === 'classic' ? 'on' : ''}">Brez videa</button></div>`}</div>` : '');
   const preview = () => {
     const km = S.set.startKm, xm = km * 1000, pos = routeAt(b, xm), pt = mp.f(pos.lat, pos.lon), frac = xm / b.length;
     $('spDot').setAttribute('cx', pt[0].toFixed(1)); $('spDot').setAttribute('cy', pt[1].toFixed(1));
@@ -1091,6 +1136,7 @@ function renderRouteSel() {
     $('skV').textContent = km ? fmt(km) + ' km' : 'začetku';
   };
   preview();
+  if ($('vsSeg')) $('vsSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.vscreen = bt.dataset.v; saveSet(); renderRouteSel(); });
   $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
   $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; preview(); });
   $('sk').addEventListener('change', () => { saveSet(); renderRouteSel(); });
@@ -1441,7 +1487,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
-  vidStart();
+  vidStart(true);
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -3168,22 +3214,27 @@ const canHevc = () => { const v = document.createElement('video'); return !!(v.c
 
 /* ---------- med vožnjo ---------- */
 const VID = { on: false, show: true, lastRate: 1, lastSet: 0 };
-function vidStart() {
+function vidStart(first) {
   const r = R.route, v = $('rVid'), url = vidUrl(r);
-  VID.on = !!(url && !R.rev && hasTime(r) && r.id);
-  $('vidBtn').classList.toggle('hidden', !VID.on);
+  if (first) VID.show = S.set.vscreen !== 'classic';
+  VID.on = !!(url && !R.rev && hasTime(r) && r.id && VID.show);
+  const avail = !!(url && !R.rev && hasTime(r) && r.id);
+  $('vidBtn').classList.toggle('hidden', !avail); $('vidBtn').textContent = VID.show ? 'Pogled od strani' : 'Video';
+  if (!VID.on && VID.full) vidFull(false);
   document.querySelector('.rgrid').classList.toggle('vid', VID.on && VID.show);
-  $('rVid').classList.toggle('hidden', !(VID.on && VID.show)); $('side').classList.toggle('hidden', VID.on && VID.show);
+  $('vidWrap').classList.toggle('hidden', !(VID.on && VID.show)); $('side').classList.toggle('hidden', VID.on && VID.show); $('vidFullB').classList.toggle('hidden', !VID.on);
   $('sideLab').textContent = VID.on && VID.show ? 'Video poti' : 'Pogled od strani · naslednjih 200 m';
   if (!VID.on) { if (r && r.video && R.rev) toast('Video se pri obratni smeri ne predvaja.', 5000); else if (r && r.video && !url) toast('Video je na NAS-u: odpri program z NAS-a, da se predvaja.', 6000); v.removeAttribute('src'); v.load(); return; }
   v.muted = true; v.playbackRate = 1; v.src = url;
-  v.onerror = () => { if (!VID.on) return; VID.on = false; toast('Videa ni bilo mogoče predvajati. Morda ga brskalnik ne podpira (H.265): pretvori ga po navodilih.', 9000); document.querySelector('.rgrid').classList.remove('vid'); $('rVid').classList.add('hidden'); $('side').classList.remove('hidden'); $('vidBtn').classList.add('hidden'); };
+  v.onerror = () => { if (!VID.on) return; VID.on = false; toast('Videa ni bilo mogoče predvajati. Morda ga brskalnik ne podpira (H.265): pretvori ga po navodilih.', 9000); document.querySelector('.rgrid').classList.remove('vid'); $('vidWrap').classList.add('hidden'); $('side').classList.remove('hidden'); $('vidBtn').classList.add('hidden'); $('vidFullB').classList.add('hidden'); if (VID.full) vidFull(false); };
   v.onloadedmetadata = () => { const T = vidT(R.x); if (T != null) v.currentTime = clamp(T, 0, v.duration - 0.1); };
+  if (first && S.set.vscreen !== 'classic') vidFull(true);
   setTimeout(resizeCanvases, 50);
 }
 function vidT(x) { const r = R.route; return timeAtX(r.s, x) - r.video.t0; }
 function vidTick() {
-  if (!VID.on || !VID.show) return;
+  if (VID.full) vfHud();
+  if (!VID.on || (!VID.show && !VID.full)) return;
   const v = $('rVid'); if (v.readyState < 2 || !isFinite(v.duration)) return;
   const T = vidT(R.x), sp = R.v * R.k;
   if (T < 0 || T > v.duration - 0.05) { if (!v.paused) v.pause(); return; }
@@ -3196,8 +3247,48 @@ function vidTick() {
   if (Math.abs(rate - VID.lastRate) / VID.lastRate > 0.03 && now - VID.lastSet > 250) { v.playbackRate = rate; VID.lastRate = rate; VID.lastSet = now; }
   if (v.paused) v.play().catch(() => { });
 }
-function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); VID.on = false; }
-$('vidBtn').addEventListener('click', () => { VID.show = !VID.show; $('vidBtn').textContent = VID.show ? 'Pogled od strani' : 'Video'; vidStart(); });
+function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); if (VID.full) vidFull(false); VID.on = false; }
+$('vidBtn').addEventListener('click', () => { VID.show = !VID.show; vidStart(); });
+
+/* ---------- čez cel zaslon ---------- */
+VID.full = false;
+function vidFull(on) {
+  const v = $('rVid');
+  VID.full = !!on;
+  if (on) {
+    $('vfBox').appendChild(v); $('vfull').classList.remove('hidden');
+    $('vfName').textContent = R.route ? R.route.name : '';
+    const d = profilePath(R.b, 1000, 60); $('vfPa').setAttribute('d', d); $('vfPb').setAttribute('d', d);
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+    vfHud();
+  } else {
+    $('vidWrap').prepend(v); $('vfull').classList.add('hidden');
+  }
+  if (v.paused && VID.on && !R.paused) v.play().catch(() => { });
+  setTimeout(resizeCanvases, 50);
+}
+function vfHud() {
+  const cp = (a, b) => { const e = $(a); if (e && $(b).textContent !== e.textContent) $(b).textContent = e.textContent; };
+  cp('mP', 'vfP'); cp('mH', 'vfH'); cp('mS', 'vfS'); cp('mC', 'vfC'); cp('sT', 'vfT'); cp('sD', 'vfD'); cp('sDt', 'vfDt'); cp('pStr', 'vfStrL'); cp('pause', 'vfPause');
+  $('vfPz').textContent = $('pzN').textContent; $('vfPz').style.color = $('pzN').style.color;
+  $('vfHz').textContent = $('hzN').textContent; $('vfHz').style.color = $('hzN').style.color;
+  $('vfStrL').textContent = 'Jakost ' + $('pStr').textContent;
+  $('vfGv').textContent = fmt((R.grade || 0) * 100) + ' %'; $('vfG').style.background = $('gT').style.background || '#9be07a';
+  $('vfGn').textContent = 'naslednjih 500 m: ' + $('gNext').textContent;
+  const f = R.b && R.b.length ? clamp(R.x / R.b.length, 0, 1) : 0;
+  $('vfClipR').setAttribute('width', (f * 1000).toFixed(1)); $('vfMk').setAttribute('x1', (f * 1000).toFixed(1)); $('vfMk').setAttribute('x2', (f * 1000).toFixed(1));
+  $('vfKm').textContent = 'km ' + fmt(R.x / 1000) + ' od ' + fmt(R.b.length / 1000) + ' · še ' + fmt(Math.max(0, R.b.length - R.x) / 1000) + ' km';
+}
+$('vidFullB').addEventListener('click', () => vidFull(true));
+$('vfExit').addEventListener('click', () => vidFull(false));
+$('vfPause').addEventListener('click', () => $('pause').click());
+$('vfEnd').addEventListener('click', () => $('end').click());
+$('vfMinus').addEventListener('click', () => $('strMinus').click());
+$('vfPlus').addEventListener('click', () => $('strPlus').click());
+document.addEventListener('keydown', (e) => { if (VID.full && e.key === 'Escape') vidFull(false); });
+// nalaganje: napis namesto črnega zaslona
+for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (VID.on) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } });
+for (const ev of ['playing', 'seeked', 'canplay', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
 
 /* ---------- usklajevanje in obrezovanje ---------- */
 let VS = null; // stanje okna za video

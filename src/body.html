@@ -334,7 +334,7 @@
         </div>
       </div>
     </div>
-    <div class="wide" id="sideCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500" id="sideLab">Pogled od strani · naslednjih 200 m</span><span class="row" style="gap:10px"><span class="sub" style="font-size:13px" id="svNote"></span><button id="vidBtn" class="btn hidden" style="height:32px;padding:0 12px;font-size:13px">Pogled od strani</button></span></div><canvas id="side" aria-label="Pogled od strani"></canvas><video id="rVid" class="hidden" muted playsinline preload="auto" aria-label="Video poti"></video></div>
+    <div class="wide" id="sideCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500" id="sideLab">Pogled od strani · naslednjih 200 m</span><span class="row" style="gap:10px"><span class="sub" style="font-size:13px" id="svNote"></span><button id="vidFullB" class="btn primary hidden" style="height:32px;padding:0 12px;font-size:13px">⛶ Zaslon z videom</button><button id="vidBtn" class="btn hidden" style="height:32px;padding:0 12px;font-size:13px">Pogled od strani</button></span></div><canvas id="side" aria-label="Pogled od strani"></canvas><div id="vidWrap" class="hidden"><video id="rVid" muted playsinline preload="auto" aria-label="Video poti"></video><div id="vLoad" class="vload hidden">Nalagam video …</div></div></div>
     <div class="wide hidden" id="woCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Potek vadbe</span><span class="sub" style="font-size:13px" id="woNote"></span></div><canvas id="wog" aria-label="Potek vadbe"></canvas></div>
     <div class="wide" id="profCard"><div class="row between"><span style="font-size:14px;color:var(--mute);font-weight:500">Višinski profil</span><span class="sub" style="font-size:13px" id="prNote"></span></div><canvas id="prof" aria-label="Višinski profil"></canvas>
       <div class="row"><span id="svAhead" style="font-size:14px;color:var(--mute);font-weight:500;width:150px;flex:none">Naslednjih 500 m</span><div class="ahead" id="ahead" style="flex:1"></div></div>
@@ -342,6 +342,29 @@
   </div>
 </section>
 
+<div id="vfull" class="hidden" role="region" aria-label="Video čez cel zaslon">
+  <div id="vfBox"></div>
+  <div class="vfTop">
+    <div class="vfL"><div class="vfName" id="vfName"></div><div class="vfKm" id="vfKm"></div></div>
+    <div class="vfG" id="vfG"><small>Naklon</small><b id="vfGv">0,0 %</b><span id="vfGn"></span></div>
+    <div class="vfR">
+      <span class="vfStr"><button id="vfMinus" aria-label="Manj">−</button><span id="vfStrL">Jakost</span><button id="vfPlus" aria-label="Več">+</button></span>
+      <button id="vfPause" class="vfb">Pavza</button><button id="vfEnd" class="vfb red">Končaj</button><button id="vfExit" class="vfb">Navaden zaslon</button>
+    </div>
+  </div>
+  <div class="vfBot">
+    <div class="vfMets">
+      <div class="vfm"><small>Moč <i id="vfPz"></i></small><b id="vfP">–</b><em>W</em></div>
+      <div class="vfm"><small>Srčni utrip <i id="vfHz"></i></small><b id="vfH">–</b><em>utr/min</em></div>
+      <div class="vfm"><small>Hitrost</small><b id="vfS">–</b><em>km/h</em></div>
+      <div class="vfm"><small>Kadenca</small><b id="vfC">–</b><em>obr/min</em></div>
+      <div class="vfm"><small>Čas</small><b id="vfT">0:00</b></div>
+      <div class="vfm"><small>Razdalja</small><b id="vfD">0,0</b><em id="vfDt"></em></div>
+    </div>
+    <svg id="vfProf" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="vfClip"><rect id="vfClipR" x="0" y="0" width="0" height="60"/></clipPath></defs><path id="vfPa" fill="#ffffff" opacity=".25"/><path id="vfPb" fill="#ffc93c" opacity=".9" clip-path="url(#vfClip)"/><line id="vfMk" x1="0" x2="0" y1="0" y2="60" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
+  </div>
+  <div id="vLoad2" class="vload hidden">Nalagam video …</div>
+</div>
 <dialog id="endDlg">
   <h1 style="font-size:32px">Končaj vožnjo?</h1>
   <div class="sub" style="margin-top:6px">Če moraš samo za nekaj časa stran, izberi »Prekini«. Vožnjo boš lahko nadaljeval točno tam, kjer si ostal, tudi po zaprtju programa.</div>

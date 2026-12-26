@@ -20,22 +20,27 @@ const canHevc = () => { const v = document.createElement('video'); return !!(v.c
 
 /* ---------- med vožnjo ---------- */
 const VID = { on: false, show: true, lastRate: 1, lastSet: 0 };
-function vidStart() {
+function vidStart(first) {
   const r = R.route, v = $('rVid'), url = vidUrl(r);
-  VID.on = !!(url && !R.rev && hasTime(r) && r.id);
-  $('vidBtn').classList.toggle('hidden', !VID.on);
+  if (first) VID.show = S.set.vscreen !== 'classic';
+  VID.on = !!(url && !R.rev && hasTime(r) && r.id && VID.show);
+  const avail = !!(url && !R.rev && hasTime(r) && r.id);
+  $('vidBtn').classList.toggle('hidden', !avail); $('vidBtn').textContent = VID.show ? 'Pogled od strani' : 'Video';
+  if (!VID.on && VID.full) vidFull(false);
   document.querySelector('.rgrid').classList.toggle('vid', VID.on && VID.show);
-  $('rVid').classList.toggle('hidden', !(VID.on && VID.show)); $('side').classList.toggle('hidden', VID.on && VID.show);
+  $('vidWrap').classList.toggle('hidden', !(VID.on && VID.show)); $('side').classList.toggle('hidden', VID.on && VID.show); $('vidFullB').classList.toggle('hidden', !VID.on);
   $('sideLab').textContent = VID.on && VID.show ? 'Video poti' : 'Pogled od strani · naslednjih 200 m';
   if (!VID.on) { if (r && r.video && R.rev) toast('Video se pri obratni smeri ne predvaja.', 5000); else if (r && r.video && !url) toast('Video je na NAS-u: odpri program z NAS-a, da se predvaja.', 6000); v.removeAttribute('src'); v.load(); return; }
   v.muted = true; v.playbackRate = 1; v.src = url;
-  v.onerror = () => { if (!VID.on) return; VID.on = false; toast('Videa ni bilo mogoče predvajati. Morda ga brskalnik ne podpira (H.265): pretvori ga po navodilih.', 9000); document.querySelector('.rgrid').classList.remove('vid'); $('rVid').classList.add('hidden'); $('side').classList.remove('hidden'); $('vidBtn').classList.add('hidden'); };
+  v.onerror = () => { if (!VID.on) return; VID.on = false; toast('Videa ni bilo mogoče predvajati. Morda ga brskalnik ne podpira (H.265): pretvori ga po navodilih.', 9000); document.querySelector('.rgrid').classList.remove('vid'); $('vidWrap').classList.add('hidden'); $('side').classList.remove('hidden'); $('vidBtn').classList.add('hidden'); $('vidFullB').classList.add('hidden'); if (VID.full) vidFull(false); };
   v.onloadedmetadata = () => { const T = vidT(R.x); if (T != null) v.currentTime = clamp(T, 0, v.duration - 0.1); };
+  if (first && S.set.vscreen !== 'classic') vidFull(true);
   setTimeout(resizeCanvases, 50);
 }
 function vidT(x) { const r = R.route; return timeAtX(r.s, x) - r.video.t0; }
 function vidTick() {
-  if (!VID.on || !VID.show) return;
+  if (VID.full) vfHud();
+  if (!VID.on || (!VID.show && !VID.full)) return;
   const v = $('rVid'); if (v.readyState < 2 || !isFinite(v.duration)) return;
   const T = vidT(R.x), sp = R.v * R.k;
   if (T < 0 || T > v.duration - 0.05) { if (!v.paused) v.pause(); return; }
@@ -48,8 +53,48 @@ function vidTick() {
   if (Math.abs(rate - VID.lastRate) / VID.lastRate > 0.03 && now - VID.lastSet > 250) { v.playbackRate = rate; VID.lastRate = rate; VID.lastSet = now; }
   if (v.paused) v.play().catch(() => { });
 }
-function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); VID.on = false; }
-$('vidBtn').addEventListener('click', () => { VID.show = !VID.show; $('vidBtn').textContent = VID.show ? 'Pogled od strani' : 'Video'; vidStart(); });
+function vidStop() { const v = $('rVid'); if (!v) return; v.pause(); if (VID.full) vidFull(false); VID.on = false; }
+$('vidBtn').addEventListener('click', () => { VID.show = !VID.show; vidStart(); });
+
+/* ---------- čez cel zaslon ---------- */
+VID.full = false;
+function vidFull(on) {
+  const v = $('rVid');
+  VID.full = !!on;
+  if (on) {
+    $('vfBox').appendChild(v); $('vfull').classList.remove('hidden');
+    $('vfName').textContent = R.route ? R.route.name : '';
+    const d = profilePath(R.b, 1000, 60); $('vfPa').setAttribute('d', d); $('vfPb').setAttribute('d', d);
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => { }); } catch (e) { }
+    vfHud();
+  } else {
+    $('vidWrap').prepend(v); $('vfull').classList.add('hidden');
+  }
+  if (v.paused && VID.on && !R.paused) v.play().catch(() => { });
+  setTimeout(resizeCanvases, 50);
+}
+function vfHud() {
+  const cp = (a, b) => { const e = $(a); if (e && $(b).textContent !== e.textContent) $(b).textContent = e.textContent; };
+  cp('mP', 'vfP'); cp('mH', 'vfH'); cp('mS', 'vfS'); cp('mC', 'vfC'); cp('sT', 'vfT'); cp('sD', 'vfD'); cp('sDt', 'vfDt'); cp('pStr', 'vfStrL'); cp('pause', 'vfPause');
+  $('vfPz').textContent = $('pzN').textContent; $('vfPz').style.color = $('pzN').style.color;
+  $('vfHz').textContent = $('hzN').textContent; $('vfHz').style.color = $('hzN').style.color;
+  $('vfStrL').textContent = 'Jakost ' + $('pStr').textContent;
+  $('vfGv').textContent = fmt((R.grade || 0) * 100) + ' %'; $('vfG').style.background = $('gT').style.background || '#9be07a';
+  $('vfGn').textContent = 'naslednjih 500 m: ' + $('gNext').textContent;
+  const f = R.b && R.b.length ? clamp(R.x / R.b.length, 0, 1) : 0;
+  $('vfClipR').setAttribute('width', (f * 1000).toFixed(1)); $('vfMk').setAttribute('x1', (f * 1000).toFixed(1)); $('vfMk').setAttribute('x2', (f * 1000).toFixed(1));
+  $('vfKm').textContent = 'km ' + fmt(R.x / 1000) + ' od ' + fmt(R.b.length / 1000) + ' · še ' + fmt(Math.max(0, R.b.length - R.x) / 1000) + ' km';
+}
+$('vidFullB').addEventListener('click', () => vidFull(true));
+$('vfExit').addEventListener('click', () => vidFull(false));
+$('vfPause').addEventListener('click', () => $('pause').click());
+$('vfEnd').addEventListener('click', () => $('end').click());
+$('vfMinus').addEventListener('click', () => $('strMinus').click());
+$('vfPlus').addEventListener('click', () => $('strPlus').click());
+document.addEventListener('keydown', (e) => { if (VID.full && e.key === 'Escape') vidFull(false); });
+// nalaganje: napis namesto črnega zaslona
+for (const ev of ['waiting', 'seeking', 'loadstart']) $('rVid').addEventListener(ev, () => { if (VID.on) { $('vLoad').classList.remove('hidden'); $('vLoad2').classList.remove('hidden'); } });
+for (const ev of ['playing', 'seeked', 'canplay', 'pause', 'emptied']) $('rVid').addEventListener(ev, () => { if ($('rVid').readyState >= 3 || ev === 'emptied' || ev === 'pause') { $('vLoad').classList.add('hidden'); $('vLoad2').classList.add('hidden'); } });
 
 /* ---------- usklajevanje in obrezovanje ---------- */
 let VS = null; // stanje okna za video

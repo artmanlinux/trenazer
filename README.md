@@ -50,7 +50,7 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - med vadbo: težavnost ±5 %, preskok intervala, preklop na način naklona, izenačevanje moči z merilcem moči;
   - vadba po izbrani poti ali po ravni krožni cesti;
   - po testu program izračuna FTP in ga ponudi v posodobitev.
-- **Video poti** (preizkusna različica): k poti iz Karooja dodaš video (npr. DJI Osmo Action), ki se med vožnjo predvaja tako hitro, kot voziš. Usklajevanje s Karoojem je samodejno iz časa snemanja, z ročnim popravkom; pot lahko obrežeš (npr. začetek brez signala GPS). Videi so na NAS-u v mapi za videe. Pri obratni smeri se video ne predvaja.
+- **Video poti** (preizkusna različica): k poti iz Karooja dodaš video (npr. DJI Osmo Action), ki se med vožnjo predvaja tako hitro, kot voziš. Usklajevanje s Karoojem je samodejno iz časa snemanja, z ročnim popravkom; pot lahko obrežeš (npr. začetek brez signala GPS). Videi so na NAS-u v mapi za videe. Pred vožnjo izbereš zaslon **Z videom** (video čez cel zaslon, podatki čez sliko) ali **Brez videa** (navaden zaslon); med vožnjo lahko preklopiš. Pri obratni smeri se video ne predvaja.
 - **Testni način** brez naprav (moč z drsnikom; pri vadbah sledi cilju).
 
 ## Namestitev na NAS (ZimaOS ali drug Docker)

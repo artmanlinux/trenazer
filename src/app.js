@@ -253,7 +253,8 @@ function renderRouteSel() {
     <div class="stats3"><div><small>Do cilja</small><b id="spKm"></b></div><div><small>Vzpon do cilja</small><b id="spUp"></b></div><div><small>Najbolj strmo</small><b>${fmt(b.maxGrade * 100, 0)} %</b></div></div>
     <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
     <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)"></b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
-    <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`;
+    <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`
+    + (r.video ? `<div class="row between" style="flex-wrap:wrap;gap:8px;background:var(--card2);border-radius:12px;padding:8px 12px"><span style="font-size:14px">🎬 Zaslon med vožnjo</span>${S.set.rev ? '<span class="sub" style="font-size:13px">video se pri obratni smeri ne predvaja</span>' : `<div class="seg" id="vsSeg"><button data-v="video" class="${S.set.vscreen !== 'classic' ? 'on' : ''}">Z videom</button><button data-v="classic" class="${S.set.vscreen === 'classic' ? 'on' : ''}">Brez videa</button></div>`}</div>` : '');
   const preview = () => {
     const km = S.set.startKm, xm = km * 1000, pos = routeAt(b, xm), pt = mp.f(pos.lat, pos.lon), frac = xm / b.length;
     $('spDot').setAttribute('cx', pt[0].toFixed(1)); $('spDot').setAttribute('cy', pt[1].toFixed(1));
@@ -265,6 +266,7 @@ function renderRouteSel() {
     $('skV').textContent = km ? fmt(km) + ' km' : 'začetku';
   };
   preview();
+  if ($('vsSeg')) $('vsSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.vscreen = bt.dataset.v; saveSet(); renderRouteSel(); });
   $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
   $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; preview(); });
   $('sk').addEventListener('change', () => { saveSet(); renderRouteSel(); });
@@ -615,7 +617,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
-  vidStart();
+  vidStart(true);
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
