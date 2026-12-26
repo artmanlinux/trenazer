@@ -79,6 +79,8 @@ function vdAuto(quiet) {
   const ctFit = q.ct - 631065600; let best = null;
   for (let h = -14; h <= 14; h++) { const c = ctFit - h * 3600, d = Math.abs(c - f0); if (!best || d < best.d) best = { c, d, h }; }
   VS.t0 = best.c; vdShow();
+  const fEnd = s.time[s.time.length - 1], vEnd = q.dur ? best.c + q.dur : null;
+  if (!quiet && vEnd && Math.abs(vEnd - fEnd) > 20 && Math.abs(best.c - f0) > 20 && Math.abs(vEnd - fEnd - (best.c - f0)) > 15) toast('Pozor: video se konča ' + Math.round(Math.abs(vEnd - fEnd)) + ' s ' + (vEnd > fEnd ? 'za' : 'pred') + ' Karoojem. Če sta kamera in Karoo začela hkrati, je ura na kameri napačna: klikni »Začela sta hkrati«.', 9000);
   if (!quiet) toast(best.d < 600 ? 'Zamik nastavljen iz časa snemanja' + (best.h ? ' (popravek časovnega pasu ' + (best.h > 0 ? '+' : '') + best.h + ' h)' : '') + '. Preveri ga na prepoznavnem mestu.' : 'Čas snemanja videa se ne ujema s Karoojem (razlika ' + Math.round(best.d / 60) + ' min). Zamik nastavi ročno.', 7000);
   return true;
 }
@@ -94,7 +96,8 @@ function vdShow() {
   if (!VS) return;
   const r = VS.r, s = r.s, v = $('vdVid'), n = s.time.length, f0 = r.fit0 != null ? r.fit0 : s.time[0];
   const vt = v && isFinite(v.currentTime) ? v.currentTime : 0, kt = VS.t0 != null ? vt + VS.t0 : null;
-  $('vdOff').textContent = VS.t0 == null ? '–' : 'video se začne pri ' + mmss(VS.t0 - f0) + ' posnetka Karoo';
+  $('vdOff').textContent = VS.t0 == null ? '' : 'Video zaostaja za potjo? Klikni »Video +1 s«. Prehiteva? »Video −1 s«.';
+  if (document.activeElement !== $('vdOffIn')) $('vdOffIn').value = VS.t0 == null ? '' : (VS.t0 - f0 < 0 ? '−' : '') + mmss(Math.abs(VS.t0 - f0)) + ((VS.t0 - f0) % 1 ? ',' + Math.round(Math.abs(VS.t0 - f0) % 1 * 10) : '');
   let info = 'Izberi video.';
   const W = 1000, H = 120, emn = Math.min(...s.ele), emx = Math.max(...s.ele) + 1;
   const X = (i) => i / (n - 1) * W, Y = (e) => H - 6 - (e - emn) / (emx - emn) * (H - 20);
@@ -125,6 +128,13 @@ $('vdVid').addEventListener('timeupdate', vdShow);
 $('vdVid').addEventListener('seeked', vdShow);
 document.querySelectorAll('#vidDlg [data-off]').forEach((b) => b.addEventListener('click', () => { if (VS.t0 == null) VS.t0 = VS.r.fit0 != null ? VS.r.fit0 : VS.r.s.time[0]; VS.t0 -= +b.dataset.off; VS.fixed = true; vdShow(); }));
 document.querySelectorAll('#vidDlg [data-seek]').forEach((b) => b.addEventListener('click', () => { const v = $('vdVid'); if (v.readyState) v.currentTime = clamp(v.currentTime + +b.dataset.seek, 0, v.duration || 0); }));
+$('vdOffIn').addEventListener('change', () => {
+  const raw = $('vdOffIn').value.trim().replace(',', '.'), neg = /^[−-]/.test(raw), m = raw.replace(/^[−-]/, '').match(/^(\d+)(?::(\d{1,2}(?:\.\d)?))?$/);
+  if (!m) { toast('Vpiši minute:sekunde, npr. 0:39 ali 0:02.'); vdShow(); return; }
+  const sec = m[2] != null ? +m[1] * 60 + +m[2] : +m[1];
+  VS.t0 = (VS.r.fit0 != null ? VS.r.fit0 : VS.r.s.time[0]) + (neg ? -sec : sec); VS.fixed = true; vdShow();
+});
+$('vdSame').addEventListener('click', () => { VS.t0 = VS.r.fit0 != null ? VS.r.fit0 : VS.r.s.time[0]; VS.fixed = true; vdShow(); toast('Zamik 0:00: video in Karoo se začneta hkrati. Preveri na prepoznavnem mestu.', 5000); });
 $('vdAutoB').addEventListener('click', () => { if (!VS.file) { toast('Najprej izberi video.'); return; } vdAuto(false); VS.fixed = false; });
 // klik na profil: video skoči na to mesto poti
 $('vdProf').addEventListener('click', (e) => {
