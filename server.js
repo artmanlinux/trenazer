@@ -24,7 +24,7 @@ const WWW = process.env.WWW || '/srv';
 const DATA = process.env.DATA || '/data';
 const PORT = +(process.env.PORT || 8080);
 const VIDEO = process.env.VIDEO || '/video';
-const VERSION = '4';
+const VERSION = '5';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const COLS = ['routes', 'rides'];
 const okId = (s) => /^[A-Za-z0-9_.-]{1,80}$/.test(s) && !s.startsWith('.');
@@ -122,7 +122,9 @@ function runNext() {
   const ct0 = videoInfo(path.join(VIDEO, j.inputs[0])).ct; // čas snemanja prvega dela (pri združevanju se sicer izgubi)
   args.push('-map', '0:v:0', '-map_metadata', '0', ...(ct0 ? ['-metadata', 'creation_time=' + new Date(ct0 * 1000).toISOString()] : []), '-an', '-vf', vf.join(','), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(j.crf || 24),
     '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', String((j.fps || 60)), '-movflags', '+faststart', tmp);
-  const p = spawn(FFMPEG, args); j.pid = p.pid; j.proc = p; let buf = '', err = '';
+  // nižja prednost: pretvorba porabi prosto moč, druge aplikacije na NAS-u imajo prednost
+  const useNice = spawnSync('nice', ['-n', '0', 'true']).status === 0;
+  const p = useNice ? spawn('nice', ['-n', '15', FFMPEG, ...args]) : spawn(FFMPEG, args); j.pid = p.pid; j.proc = p; let buf = '', err = '';
   p.stdout.on('data', (d) => {
     buf += d; let i;
     while ((i = buf.indexOf('\n')) >= 0) {

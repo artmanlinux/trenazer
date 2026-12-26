@@ -351,6 +351,13 @@ function askRouteNames(rs) {
   $('nmList').innerHTML = rs.map((r, i) => `<label class="field">${rs.length > 1 ? esc(r.file.split(' · ')[0]) : 'Ime poti'}<span class="inp"><input data-i="${i}" value="${esc(r.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava"></span><span class="sub" style="font-size:12px">${fmt(r.length / 1000)} km · ↑ ${thou(r.ascent)} m</span></label>`).join('');
   $('nmDlg').showModal();
   const inp = $('nmList').querySelector('input'); if (inp) { inp.focus(); inp.select(); }
+  $('nmCancel').onclick = async () => {
+    for (const r of rs) { await dbDel('routes', r.id); for (const k of [...built.keys()]) if (k.startsWith(r.id + '|')) built.delete(k); }
+    S.routes = S.routes.filter((x) => !rs.includes(x));
+    if (rs.some((r) => r.id === S.set.routeId)) { S.set.routeId = S.routes.length ? S.routes[S.routes.length - 1].id : null; saveSet(); }
+    if (rs.some((r) => r.id === S.rsel)) S.rsel = S.set.routeId;
+    $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList(); toast(rs.length === 1 ? 'Pot ni shranjena.' : 'Poti niso shranjene.');
+  };
   $('nmGo').onclick = async () => {
     for (const el of $('nmList').querySelectorAll('input')) { const r = rs[+el.dataset.i], v = el.value.trim(); if (v && v !== r.name) { r.name = v; await dbPut('routes', r); } }
     $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList();

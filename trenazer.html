@@ -281,6 +281,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 #vfProf{width:100%;height:46px;display:block}
 @media(max-width:1000px){.vfMets{grid-template-columns:repeat(3,minmax(0,1fr))}.vfm b{font-size:34px}}
 #nmDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(560px,94vw)}
+#nasBody .wobar{background:#0d1014}#nasBody .wobar i{background:var(--acc)!important;height:100%}
 
 </style>
 </head>
@@ -525,7 +526,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <h1 style="font-size:30px">Ime poti</h1>
   <div class="sub">Poimenuj pot, da jo boš lažje našel, npr. po krajih, skozi katere pelje. Ime lahko pozneje spremeniš v Knjižnici.</div>
   <div id="nmList" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="row" style="justify-content:flex-end"><button class="btn" id="nmNo">Pusti tako</button><button class="btn primary" id="nmGo">Shrani</button></div>
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><button class="btn danger" id="nmCancel">Prekliči (ne shrani poti)</button><span class="row" style="gap:8px"><button class="btn" id="nmNo">Pusti ime iz datoteke</button><button class="btn primary" id="nmGo">Shrani</button></span></div>
 </dialog>
 <dialog id="impDlg">
   <h1 style="font-size:30px">Uvoz voženj s Karooja</h1>
@@ -880,7 +881,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.28 · 26. 12. 2026';
+const APP_VERSION = '1.29 · 26. 12. 2026';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1231,6 +1232,13 @@ function askRouteNames(rs) {
   $('nmList').innerHTML = rs.map((r, i) => `<label class="field">${rs.length > 1 ? esc(r.file.split(' · ')[0]) : 'Ime poti'}<span class="inp"><input data-i="${i}" value="${esc(r.name)}" maxlength="60" placeholder="npr. Sava – Bogenšperk – Sava"></span><span class="sub" style="font-size:12px">${fmt(r.length / 1000)} km · ↑ ${thou(r.ascent)} m</span></label>`).join('');
   $('nmDlg').showModal();
   const inp = $('nmList').querySelector('input'); if (inp) { inp.focus(); inp.select(); }
+  $('nmCancel').onclick = async () => {
+    for (const r of rs) { await dbDel('routes', r.id); for (const k of [...built.keys()]) if (k.startsWith(r.id + '|')) built.delete(k); }
+    S.routes = S.routes.filter((x) => !rs.includes(x));
+    if (rs.some((r) => r.id === S.set.routeId)) { S.set.routeId = S.routes.length ? S.routes[S.routes.length - 1].id : null; saveSet(); }
+    if (rs.some((r) => r.id === S.rsel)) S.rsel = S.set.routeId;
+    $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList(); toast(rs.length === 1 ? 'Pot ni shranjena.' : 'Poti niso shranjene.');
+  };
   $('nmGo').onclick = async () => {
     for (const el of $('nmList').querySelectorAll('input')) { const r = rs[+el.dataset.i], v = el.value.trim(); if (v && v !== r.name) { r.name = v; await dbPut('routes', r); } }
     $('nmDlg').close(); renderRouteSel(); renderRoutes(); renderTrainList();
