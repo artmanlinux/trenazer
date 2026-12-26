@@ -6,7 +6,7 @@
 #   - trenazer.html  (program)
 #   - server.js      (strežnik, ki shranjuje podatke)
 # Podatki družine se shranjujejo v /DATA/AppData/trenazer-https/podatki
-# Videi poti so v /DATA/Media/trenazer-video (program jih samo bere)
+# Videi poti so v /DATA/Media/trenazer-video
 name: trenazer-https
 services:
   trenazer-app:
@@ -19,12 +19,13 @@ services:
       PORT: "8080"
       VIDEO: /video
     volumes:
-      - /DATA/AppData/trenazer-https/www:/srv:ro
+      - /DATA/AppData/trenazer-https/www:/srv           # program (zapisljivo: posodobitev iz zavihka NAS)
       - /DATA/AppData/trenazer-https/podatki:/data
-      - /DATA/Media/trenazer-video:/video:ro          # videi poti
+      - /DATA/Media/trenazer-video:/video             # videi poti (nalaganje in pretvorba iz zavihka NAS)
     ports:
       - "8086:8080"                                  # strežnik s podatki (Caddy se poveže sem)
-    command: ["node", "/srv/server.js"]
+    # ob zagonu namesti ffmpeg za pretvorbo videov (če ni interneta, program deluje brez pretvorbe)
+    command: ["sh", "-c", "apk add --no-cache ffmpeg >/dev/null 2>&1 || echo ffmpeg ni namescen; exec node /srv/server.js"]
 
   trenazer-https:
     image: caddy:2
@@ -37,4 +38,4 @@ services:
     volumes:
       - /DATA/AppData/trenazer-https/data:/data      # certifikati (root.crt) – ostanejo isti
       - /DATA/AppData/trenazer-https/config:/config
-    command: ["sh", "-c", "printf '{\\n  default_sni 192.168.1.50\\n  local_certs\\n  skip_install_trust\\n}\\nhttps://192.168.1.50:9443 {\\n  tls internal\\n  request_body {\\n    max_size 100MB\\n  }\\n  reverse_proxy 192.168.1.50:8086\\n}\\n' > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+    command: ["sh", "-c", "printf '{\\n  default_sni 192.168.1.50\\n  local_certs\\n  skip_install_trust\\n}\\nhttps://192.168.1.50:9443 {\\n  tls internal\\n  request_body {\\n    max_size 100GB\\n  }\\n  reverse_proxy 192.168.1.50:8086\\n}\\n' > /etc/caddy/Caddyfile && exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]

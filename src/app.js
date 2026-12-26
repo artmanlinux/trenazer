@@ -349,7 +349,8 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
   if (v !== 'ride' && typeof vidStop === 'function') vidStop();
-  for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride']) $(id).classList.toggle('hidden', id !== v);
+  for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride', 'nas']) $(id).classList.toggle('hidden', id !== v);
+  if (v === 'nas' && typeof renderNas === 'function') renderNas();
   $('nav').classList.toggle('hidden', v === 'who' || v === 'ride');
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
   window.scrollTo(0, 0);

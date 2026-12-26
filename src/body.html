@@ -6,6 +6,7 @@
     <button data-v="library" role="tab">Knjižnica</button>
     <button data-v="archive" role="tab">Statistika</button>
     <button data-v="settings" role="tab">Nastavitve</button>
+    <button data-v="nas" role="tab">NAS</button>
   </div>
   <div id="btWarn" class="err hidden" style="margin-left:auto;font-size:13px;max-width:420px"></div>
 </nav>
@@ -63,12 +64,8 @@
     <section class="card" style="grid-column:1/-1">
       <div class="row between" style="flex-wrap:wrap"><h2>O programu</h2><span class="pill">Verzija <b id="appVer" style="color:var(--acc);margin-left:6px"></b></span></div>
       <div id="syncSt" style="font-size:14px"></div>
-      <div class="sub" style="font-size:14px;line-height:1.6"><b style="color:var(--ink)">Posodobitev na novo verzijo</b>
-        <ol style="margin:6px 0;padding-left:22px">
-          <li>Na <a href="https://github.com/artmanlinux/trenazer/blob/main/trenazer.html" target="_blank" rel="noopener">GitHubu</a> odpri <code>trenazer.html</code> in klikni <i>Download raw file</i>.</li>
-          <li>Na NAS-u (ZimaOS → <i>Files</i>) z njo zamenjaj staro <code>trenazer.html</code> v mapi programa.</li>
-          <li>Tukaj pritisni <b>Ctrl + F5</b>. Poti, kolesarji, vadbe in arhiv ostanejo, ker se naslov ne spremeni.</li>
-        </ol>
+      <div class="sub" style="font-size:14px;line-height:1.6"><b style="color:var(--ink)">Posodobitev na novo verzijo</b><br>
+        V zavihku <b>NAS</b> izberi novo <code>trenazer.html</code> (npr. s <a href="https://github.com/artmanlinux/trenazer/blob/main/trenazer.html" target="_blank" rel="noopener">GitHuba</a>: <i>Download raw file</i>) in klikni <b>Posodobi</b>. Poti, kolesarji, vadbe in arhiv ostanejo.
         Kaj je novega, vidiš na GitHubu pod <a href="https://github.com/artmanlinux/trenazer/commits/main" target="_blank" rel="noopener">Commits</a>.
       </div>
     </section>
@@ -133,6 +130,11 @@
 </section>
 
 <!-- ===================== ARHIV VADBE ===================== -->
+<section id="nas" class="view hidden">
+  <header><h1>NAS</h1><div class="sub">Posodobitev programa, nalaganje in pretvorba videov, stanje NAS-a</div></header>
+  <div id="nasBody" style="display:flex;flex-direction:column;gap:16px"></div>
+</section>
+
 <section id="archive" class="view hidden">
   <header class="row between" style="flex-wrap:wrap;align-items:flex-end">
     <div><h1 id="aTitle">Statistika</h1><div class="sub" id="aSub"></div></div>

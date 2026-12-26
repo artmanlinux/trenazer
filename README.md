@@ -67,31 +67,18 @@ Na NAS-u tečeta dva kontejnerja (`docker-compose.yml`):
 
 Nova verzija: v mapi `www` zamenjaš `trenazer.html` in pritisneš Ctrl + F5 (ob spremembi `server.js` še ponovno zaženeš `trenazer-app`). Podatki so v `/DATA/AppData/trenazer-https/podatki` (navadne JSON datoteke). V *Nastavitve → O programu* piše, ali se podatki shranjujejo na NAS.
 
+## Zavihek NAS
+
+- **Posodobitev programa:** izberi novo `trenazer.html` (in po potrebi `server.js`) in klikni **Posodobi**. Program datoteko preveri, prejšnjo verzijo shrani (gumb **Povrni prejšnji program**) in se sam znova naloži. Strežnik se po posodobitvi `server.js` sam znova zažene.
+- **Naloži video:** izberi originalne datoteke s kamere; program jih naloži na NAS in jih tam pretvori za trenažer (H.264, 1080p, 60 sličic), več delov združi v en video in po želji izbriše originale. Napredek nalaganja in pretvorbe je viden v programu.
+- **Videi na NAS-u:** seznam s trajanjem, velikostjo, obliko in potmi, ki video uporabljajo; pretvorba in brisanje.
+
+Za to mora biti v `docker-compose.yml` mapa programa in mapa za videe zapisljiva, kontejner `trenazer-app` ob zagonu namesti `ffmpeg`, Caddy pa sprejme velike datoteke (`max_size 100GB`).
+
 ## Video poti
 
-1. Videe kopiraj na NAS v mapo `/DATA/Media/trenazer-video`. V Windows je to `\\<IP NAS-a>\Media\trenazer-video`.
-2. Če kamera posname H.265 (HEVC) ali če je posnetek razdeljen na več datotek, ga na NAS-u enkrat pretvori v H.264 (glej spodaj). Program pri vsakem videu pokaže, ali ga brskalnik predvaja.
-3. V programu odpri **Knjižnica → Poti**, izberi pot (FIT iz Karooja iste vožnje) in klikni **Dodaj video**. Izberi video, preveri usklajenost na prepoznavnem mestu in po želji obreži pot.
-
-Pretvorba enega videa (v terminalu NAS-a, prek SSH):
-
-```
-docker run --rm -v /DATA/Media/trenazer-video:/v lscr.io/linuxserver/ffmpeg \
-  -i /v/DJI_0001.MP4 -map_metadata 0 -an -c:v libx264 -preset veryfast -crf 22 \
-  -g 60 -pix_fmt yuv420p -movflags +faststart /v/pot.mp4
-```
-
-Več delov enega posnetka združiš tako, da najprej narediš seznam, nato pretvoriš:
-
-```
-cd /DATA/Media/trenazer-video
-printf "file '/v/DJI_0001.MP4'\nfile '/v/DJI_0002.MP4'\n" > seznam.txt
-docker run --rm -v /DATA/Media/trenazer-video:/v lscr.io/linuxserver/ffmpeg \
-  -f concat -safe 0 -i /v/seznam.txt -map_metadata 0 -an -c:v libx264 -preset veryfast \
-  -crf 22 -g 60 -pix_fmt yuv420p -movflags +faststart /v/pot.mp4
-```
-
-`-map_metadata 0` ohrani čas snemanja, da program video samodejno uskladi s Karoojem.
+1. Video naloži v zavihku **NAS** (ali ga kopiraj v `/DATA/Media/trenazer-video`, v Windows `\\<IP NAS-a>\Media\trenazer-video`).
+2. V **Knjižnica → Poti** izberi pot (FIT iz Karooja iste vožnje) in klikni **Dodaj video**. Izberi video, preveri usklajenost na prepoznavnem mestu (če ura na kameri ni bila prava, vpiši zamik ali klikni **Začela sta hkrati**) in po želji obreži pot.
 
 ## Kje so podatki
 

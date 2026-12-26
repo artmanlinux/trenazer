@@ -7,8 +7,16 @@
 //   /api/col/<zbirka>/<id> -> GET / PUT / DELETE  (zbirki: routes, rides)
 //   /api/videos            -> seznam videov v mapi VIDEO (ime, velikost, trajanje, čas snemanja, kodek)
 //   /video/<ime>           -> video (s podporo za skakanje po posnetku)
+//   /api/sys               -> stanje NAS-a (verziji, ffmpeg, prostor, ali se da pisati v mape)
+//   /api/upload/video?name -> PUT: nalaganje videa
+//   /api/video/<ime>       -> DELETE: izbris videa
+//   /api/convert           -> POST { inputs, out, fps, crf, del }: pretvorba videa (ffmpeg, v ozadju)
+//   /api/jobs[/<id>]       -> GET seznam pretvorb / DELETE prekliči
+//   /api/upload/app?file   -> PUT: nova verzija trenazer.html ali server.js (preveri, shrani prejšnjo)
+//   /api/rollback?file     -> POST: povrni prejšnjo verzijo
 'use strict';
 const http = require('http');
+const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -16,7 +24,8 @@ const WWW = process.env.WWW || '/srv';
 const DATA = process.env.DATA || '/data';
 const PORT = +(process.env.PORT || 8080);
 const VIDEO = process.env.VIDEO || '/video';
-const VERSION = '2';
+const VERSION = '3';
+const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const COLS = ['routes', 'rides'];
 const okId = (s) => /^[A-Za-z0-9_.-]{1,80}$/.test(s) && !s.startsWith('.');
 
@@ -79,9 +88,128 @@ function videoInfo(file) {
 }
 const MIME = { '.mov': 'video/quicktime', '.m4v': 'video/mp4', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.mp4': 'video/mp4', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
-async function api(req, res, parts) {
+
+/* ---------- upravljanje: posodobitve, nalaganje in pretvorba videov ---------- */
+const hasFfmpeg = () => { try { return spawnSync(FFMPEG, ['-version'], { timeout: 5000 }).status === 0; } catch (e) { return false; } };
+let FF = null; // preveri enkrat ob prvi zahtevi
+const canWrite = (dir) => { try { fs.accessSync(dir, fs.constants.W_OK); const t = path.join(dir, '.test' + process.pid); fs.writeFileSync(t, ''); fs.unlinkSync(t); return true; } catch (e) { return false; } };
+const freeBytes = (dir) => { try { const st = fs.statfsSync(dir); return st.bavail * st.bsize; } catch (e) { return null; } };
+const appVersion = (f) => { try { const m = fs.readFileSync(f, 'utf8').match(/const APP_VERSION = '([^']*)'/); return m ? m[1] : null; } catch (e) { return null; } };
+const cleanName = (n) => String(n || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_.-]+/g, '-').replace(/^[-.]+/, '').slice(0, 120);
+function streamTo(req, file) {
+  return new Promise((resolve, reject) => {
+    const out = fs.createWriteStream(file); let n = 0;
+    req.on('data', (c) => { n += c.length; });
+    req.pipe(out);
+    out.on('finish', () => resolve(n)); out.on('error', reject);
+    req.on('aborted', () => { out.destroy(); reject(new Error('prekinjeno')); });
+    req.on('error', reject);
+  });
+}
+const JOBS = []; let jobSeq = 0;
+function runNext() {
+  if (JOBS.some((j) => j.st === 'run')) return;
+  const j = JOBS.find((x) => x.st === 'wait'); if (!j) return;
+  j.st = 'run'; j.t0 = Date.now();
+  const tmp = path.join(VIDEO, '.pretvorba-' + j.id + '.mp4');
+  const args = ['-y', '-hide_banner', '-nostats', '-progress', 'pipe:1'];
+  if (j.inputs.length > 1) {
+    j.list = path.join(VIDEO, '.seznam-' + j.id + '.txt');
+    fs.writeFileSync(j.list, j.inputs.map((n) => "file '" + path.join(VIDEO, n).replace(/'/g, "'\\''") + "'").join('\n') + '\n');
+    args.push('-f', 'concat', '-safe', '0', '-i', j.list);
+  } else args.push('-i', path.join(VIDEO, j.inputs[0]));
+  const vf = []; if (j.fps) vf.push('fps=' + j.fps); vf.push("scale=-2:'min(1080,ih)'");
+  const ct0 = videoInfo(path.join(VIDEO, j.inputs[0])).ct; // čas snemanja prvega dela (pri združevanju se sicer izgubi)
+  args.push('-map', '0:v:0', '-map_metadata', '0', ...(ct0 ? ['-metadata', 'creation_time=' + new Date(ct0 * 1000).toISOString()] : []), '-an', '-vf', vf.join(','), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', String(j.crf || 24),
+    '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-g', String((j.fps || 60)), '-movflags', '+faststart', tmp);
+  const p = spawn(FFMPEG, args); j.pid = p.pid; j.proc = p; let buf = '', err = '';
+  p.stdout.on('data', (d) => {
+    buf += d; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      const m = line.match(/^out_time_(?:us|ms)=(\d+)/); if (m && j.dur) j.done = Math.min(j.dur, +m[1] / 1e6);
+      const sp = line.match(/^speed=\s*([\d.]+)x/); if (sp) j.speed = +sp[1];
+    }
+  });
+  p.stderr.on('data', (d) => { err = (err + d).slice(-4000); });
+  p.on('close', (code) => {
+    j.proc = null; if (j.list) try { fs.unlinkSync(j.list); } catch (e) { }
+    if (j.st === 'cancel') { try { fs.unlinkSync(tmp); } catch (e) { } }
+    else if (code === 0) {
+      fs.renameSync(tmp, path.join(VIDEO, j.out)); j.st = 'ok'; j.done = j.dur; j.size = fs.statSync(path.join(VIDEO, j.out)).size;
+      if (j.del) for (const n of j.inputs) if (n !== j.out) try { fs.unlinkSync(path.join(VIDEO, n)); } catch (e) { }
+    } else { j.st = 'err'; j.err = err.split('\n').filter(Boolean).slice(-4).join('\n'); try { fs.unlinkSync(tmp); } catch (e) { } }
+    j.t1 = Date.now(); runNext();
+  });
+  p.on('error', (e) => { j.st = 'err'; j.err = 'ffmpeg ni na voljo: ' + e.message; j.proc = null; runNext(); });
+}
+const jobOut = (j) => ({ id: j.id, inputs: j.inputs, out: j.out, st: j.st, dur: j.dur, done: j.done || 0, speed: j.speed || null, t0: j.t0 || null, t1: j.t1 || null, err: j.err || null, size: j.size || null, fps: j.fps, del: j.del });
+async function manage(req, res, kind, name, url) {
+  if (kind === 'sys' && req.method === 'GET') {
+    if (FF === null) FF = hasFfmpeg();
+    return send(res, 200, { version: VERSION, app: appVersion(path.join(WWW, 'trenazer.html')), prev: { html: fs.existsSync(path.join(WWW, '.trenazer.html.prev')) ? appVersion(path.join(WWW, '.trenazer.html.prev')) || '?' : null, js: fs.existsSync(path.join(WWW, '.server.js.prev')) },
+      ffmpeg: FF, www: canWrite(WWW), video: fs.existsSync(VIDEO) && canWrite(VIDEO), videoDir: fs.existsSync(VIDEO), free: { video: fs.existsSync(VIDEO) ? freeBytes(VIDEO) : null, data: freeBytes(DATA) }, uptime: process.uptime() });
+  }
+  if (kind === 'upload' && name === 'video' && req.method === 'PUT') {
+    const n = cleanName(url.searchParams.get('name'));
+    if (!/\.(mp4|mov|m4v)$/i.test(n)) return send(res, 400, { error: 'samo .mp4, .mov ali .m4v' });
+    if (!canWrite(VIDEO)) return send(res, 403, { error: 'mapa za videe je samo za branje (posodobi docker-compose)' });
+    const tmp = path.join(VIDEO, '.nalaganje-' + n);
+    try { await streamTo(req, tmp); } catch (e) { try { fs.unlinkSync(tmp); } catch (e2) { } return send(res, 400, { error: 'nalaganje ni uspelo: ' + e.message }); }
+    fs.renameSync(tmp, path.join(VIDEO, n));
+    return send(res, 200, { ok: true, name: n, info: videoInfo(path.join(VIDEO, n)) });
+  }
+  if (kind === 'video' && name && req.method === 'DELETE') {
+    if (!/^[^/\\]{1,200}$/.test(name) || name.startsWith('.') || !/\.(mp4|mov|m4v)$/i.test(name)) return send(res, 400, { error: 'ime' });
+    const f = path.join(VIDEO, name); if (!fs.existsSync(f)) return send(res, 404, { error: 'ni' });
+    if (JOBS.some((j) => (j.st === 'run' || j.st === 'wait') && (j.inputs.includes(name) || j.out === name))) return send(res, 409, { error: 'video se pretvarja' });
+    fs.unlinkSync(f); return send(res, 200, { ok: true });
+  }
+  if (kind === 'convert' && req.method === 'POST') {
+    const b = JSON.parse(await readBody(req, 1e5));
+    const inputs = (b.inputs || []).filter((n) => typeof n === 'string' && !n.startsWith('.') && !/[/\\]/.test(n) && fs.existsSync(path.join(VIDEO, n)));
+    if (!inputs.length) return send(res, 400, { error: 'ni vhodnih videov' });
+    let out = cleanName(b.out || inputs[0].replace(/\.[^.]+$/, '') + '-trenazer'); if (!/\.mp4$/i.test(out)) out += '.mp4';
+    if (inputs.includes(out)) out = out.replace(/\.mp4$/i, '-1.mp4');
+    if (FF === null) FF = hasFfmpeg(); if (!FF) return send(res, 503, { error: 'na NAS-u ni programa ffmpeg (posodobi docker-compose)' });
+    const dur = inputs.reduce((u, n) => u + (videoInfo(path.join(VIDEO, n)).dur || 0), 0);
+    const j = { id: String(++jobSeq), inputs, out, st: 'wait', dur, fps: [0, 30, 60].includes(+b.fps) ? +b.fps : 60, crf: clampN(+b.crf || 24, 18, 32), del: !!b.del, t: Date.now() };
+    JOBS.push(j); runNext(); return send(res, 200, jobOut(j));
+  }
+  if (kind === 'jobs') {
+    if (req.method === 'GET') return send(res, 200, JOBS.slice(-20).map(jobOut));
+    if (req.method === 'DELETE' && name) { const j = JOBS.find((x) => x.id === name); if (!j) return send(res, 404, { error: 'ni' }); if (j.st === 'run' && j.proc) { j.st = 'cancel'; j.proc.kill('SIGTERM'); } else if (j.st === 'wait') j.st = 'cancel'; return send(res, 200, jobOut(j)); }
+  }
+  if (kind === 'upload' && name === 'app' && req.method === 'PUT') {
+    const f = url.searchParams.get('file'); if (f !== 'trenazer.html' && f !== 'server.js') return send(res, 400, { error: 'samo trenazer.html ali server.js' });
+    if (!canWrite(WWW)) return send(res, 403, { error: 'mapa programa je samo za branje (posodobi docker-compose)' });
+    const b = await readBody(req, 50e6), tmp = path.join(WWW, '.novo-' + f);
+    if (f === 'trenazer.html') { const t = b.toString('utf8'); if (!/const APP_VERSION = '/.test(t) || !/<script>/.test(t)) return send(res, 400, { error: 'to ni datoteka programa Trenažer' }); }
+    fs.writeFileSync(tmp, b);
+    if (f === 'server.js') { const chk = spawnSync(process.execPath, ['--check', tmp]); const t = b.toString('utf8'); if (chk.status !== 0 || !/Trenažer/.test(t)) { fs.unlinkSync(tmp); return send(res, 400, { error: 'server.js ni pravilen: ' + String(chk.stderr || '').split('\n').slice(0, 3).join(' ') }); } }
+    const cur = path.join(WWW, f); if (fs.existsSync(cur)) fs.copyFileSync(cur, path.join(WWW, '.' + f + '.prev'));
+    fs.renameSync(tmp, cur);
+    send(res, 200, { ok: true, restart: f === 'server.js', app: f === 'trenazer.html' ? appVersion(cur) : null });
+    if (f === 'server.js') setTimeout(() => process.exit(0), 600); // Docker (restart: unless-stopped) zažene novega
+    return;
+  }
+  if (kind === 'rollback' && req.method === 'POST') {
+    const f = url.searchParams.get('file'); if (f !== 'trenazer.html' && f !== 'server.js') return send(res, 400, { error: 'datoteka' });
+    const prev = path.join(WWW, '.' + f + '.prev'); if (!fs.existsSync(prev)) return send(res, 404, { error: 'prejšnje verzije ni' });
+    if (!canWrite(WWW)) return send(res, 403, { error: 'mapa programa je samo za branje' });
+    const cur = path.join(WWW, f), tmp = path.join(WWW, '.zamenjava-' + f); fs.copyFileSync(cur, tmp); fs.renameSync(prev, cur); fs.renameSync(tmp, prev);
+    send(res, 200, { ok: true, restart: f === 'server.js', app: f === 'trenazer.html' ? appVersion(cur) : null });
+    if (f === 'server.js') setTimeout(() => process.exit(0), 600);
+    return;
+  }
+  return false;
+}
+const clampN = (x, a, b) => Math.max(a, Math.min(b, x));
+
+async function api(req, res, parts, url) {
   const [kind, name, id] = parts;
   if (kind === 'ping') return send(res, 200, { ok: true, version: VERSION });
+  if (['sys', 'upload', 'video', 'convert', 'jobs', 'rollback'].includes(kind)) { const r = await manage(req, res, kind, name, url); if (r !== false) return; }
   if (kind === 'kv' && name && okId(name) && !id) {
     const f = path.join(DATA, 'kv', name + '.json');
     if (req.method === 'GET') return fs.existsSync(f) ? send(res, 200, fs.readFileSync(f)) : send(res, 404, { error: 'ni' });
@@ -120,7 +248,7 @@ http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const p = decodeURIComponent(url.pathname);
-    if (p.startsWith('/api/')) return await api(req, res, p.slice(5).split('/').filter(Boolean));
+    if (p.startsWith('/api/')) return await api(req, res, p.slice(5).split('/').filter(Boolean), url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'metoda' });
     let file;
     if (p.startsWith('/video/')) { // videi iz posebne mape, samo imena brez podmap
