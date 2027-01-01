@@ -273,3 +273,18 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 @media(max-width:1000px){.vfMets{grid-template-columns:repeat(3,minmax(0,1fr))}.vfm b{font-size:34px}}
 #nmDlg[open]{display:flex;flex-direction:column;gap:14px;width:min(560px,94vw)}
 #nasBody .wobar{background:#0d1014}#nasBody .wobar i{background:var(--acc)!important;height:100%}
+
+/* prehrana */
+.fdweek{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.fdday{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border-radius:12px;border:2px solid transparent;background:var(--card);color:var(--ink);text-align:left}
+.fdday small{font-size:12px;color:var(--mute)}.fdday b{font:700 24px/1.05 var(--num)}.fdday em{font-style:normal;font-size:12px;color:var(--mute)}
+.fdday.on{border-color:var(--acc)}.fdday.today small{color:var(--acc);font-weight:600}
+.fdmeals{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.fdmeal{display:flex;flex-direction:column;gap:8px}.fdmeal.eaten{outline:2px solid #3ddc8466}
+.fding{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.fding li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed #232a33;padding-bottom:2px}.fding b{font-weight:600;white-space:nowrap}
+.fdtips{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.45}
+.fdshop{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}.fdshop>div{display:flex;flex-direction:column;gap:4px}
+.fdchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
+.fdbar{height:14px;background:#0d1014}.fdbar i{height:100%;background:var(--acc)!important}
+@media(max-width:900px){.fdweek{grid-template-columns:repeat(4,minmax(0,1fr))}}

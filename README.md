@@ -35,6 +35,7 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - moč in utrip s conami (iz FTP in maks. utripa);
   - hitrost, kadenca, čas, razdalja, višina, kalorije;
   - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
+- **Prehrana** za vsakega kolesarja: dnevni jedilnik s 5 obroki iz domačih, nepredelanih in sezonskih živil po Slovenskih smernicah za prehrano 2025 (Krožnik ravnovesja) in priporočilih NIJZ; količine v gramih in priprava; energija se izračuna iz osnovne porabe (spol, višina, starost, teža, dnevna aktivnost) in vadbe tistega dne (opravljene vožnje ali načrtovana vadba); hujšanje z zmernim primanjkljajem (0,25–0,75 kg na teden, manjši primanjkljaj na dneve trdih treningov, varna spodnja meja, samodejni tedenski popravek glede na vpisano težo; za mlajše od 18 let hujšanja ni); prehranske omejitve (vegetarijansko, brez svinjine, rib, laktoze, glutena, jajc, oreščkov, »ne maram«); zamenjava jedi; neobvezno beleženje pojedenega; seznam za nakup za 1, 3 ali 7 dni.
 - **Statistika** za vsakega kolesarja, v petih zavihkih:
   - **Pregled:** seštevki (ta teden, mesec, leto, vse) s primerjavo z enakim delom prejšnjega obdobja; forma danes z barvno lestvico (preobremenjen, trening deluje, ravnovesje, svež) in oceno, čez koliko dni boš spočit; **priporočilo za danes** (vadba iz knjižnice, lažja možnost, pot ali počitek, z napovedjo forme za jutri); graf kondicije, utrujenosti in forme (6 tednov, 3 mesece, 1 leto); mesečni koledar voženj; obremenitev po tednih in conah moči s priporočenim razponom; krivulja moči in ocena FTP;
   - **Napredek:** letni cilji (razdalja, vzpon, FTP) z napovedjo; teža in W/kg skozi čas; jutranji utrip v mirovanju z opozorilom, ko je več dni višji od običajnega; mejniki (rekordi moči, kilometri, vzponi, W/kg, rednost);
@@ -95,6 +96,8 @@ Izvorne datoteke so v mapi `src/`:
 | `fit.js` | branje FIT datotek |
 | `route.js` | obdelava poti (glajenje višine, naklon) in fizika hitrosti |
 | `app.js` | program: zasloni, Bluetooth, vožnja |
+| `food.js` | prehrana: živila (hranilne vrednosti, sezona) in jedi |
+| `nutrition.js` | prehrana: energija, hujšanje, jedilnik, beleženje, seznam za nakup |
 | `video.js` | video poti: predvajanje po hitrosti, usklajevanje, obrezovanje |
 | `stats.js` | statistika: forma, starost, priporočila, napredek, kakovost, poti, uvoz s Karooja |
 | `app.css` | izgled |
