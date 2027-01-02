@@ -78,7 +78,7 @@ function slotShare(p, slot) { const s = mealSlots(p); return SLOTS[slot][2] / s.
 function buildMeal(p, slot, t, target, swap, fx) {
   const [name, type] = SLOTS[slot], share = slotShare(p, slot), m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = fx ? fx.bad : allowedTags(p), dis = fx ? fx.dis : dislikes(p);
   const hx = fx ? fx.hx : healthFoodEx(p, t), c = fx ? fx.c : mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
-  const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + ({ 3: 3, 5: 2, 6: 5 }[slot] || 0);
+  const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + ({ 3: 3, 5: 2, 6: 5, 7: 7 }[slot] || 0);
   const pick = c[((dn * stepK + off + (swap || 0)) % c.length + c.length) % c.length];
   const ing = [];
   for (const [k0, g] of Object.entries(pick.x[2])) { const k = resolveIng(k0, m, dn + slot, bad, dis, hx); if (k) ing.push({ k, g, veg: FOODS[k][5] === 'zel' || FOODS[k][5] === 'sadje' }); }
@@ -212,7 +212,7 @@ function mealCard(m, d, logOn) {
       <ul class="fding">${Object.entries(F.tot).map(([k, g]) => `<li><span>${esc(FOODS[k][0])}</span><b>${qty(k, g)}</b></li>`).join('')}</ul>
       <div class="sub" style="font-size:12px;line-height:1.5">Razdeli: ${F.parts.map((x) => `${esc(x.q.name)} ${Math.round(x.m.kcal / F.parts.reduce((u, y) => u + y.m.kcal, 0) * 100)} % (${thou(x.m.kcal)} kcal)`).join(' · ')}</div></div>` : '';
   return `<section class="card fdmeal${e ? ' eaten' : ''}${F ? ' fam' : ''}">
-    <div class="row between"><small class="sub" style="font-size:12px;letter-spacing:.03em">${m.name.toUpperCase()} · ${m.time}</small><b style="color:var(--acc)">${thou(m.kcal)} kcal</b></div>
+    <div class="row between"><small class="sub" style="font-size:12px;letter-spacing:.03em">${m.name.toUpperCase()} · ${m.slot === 7 ? 'kadarkoli čez dan' : m.time}</small><b style="color:var(--acc)">${thou(m.kcal)} kcal</b></div>
     <div style="font:700 21px/1.15 var(--num)">${esc(m.dish)}</div>
     ${famRow}${m.famFail ? '<div class="note" style="font-size:12px">Skupne jedi, ki bi ustrezala omejitvam vseh izbranih, ta dan ni. Prikazan je tvoj obrok.</div>' : ''}
     ${F ? `<small class="sub" style="font-size:12px">Tvoj delež</small>` : ''}<ul class="fding">${m.ing.map((q) => `<li><span>${esc(FOODS[q.k][0])}</span><b>${qty(q.k, q.g)}</b></li>`).join('')}</ul>
