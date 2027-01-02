@@ -121,5 +121,8 @@ const MEALS = [
   ['Rdeča pesa z jajcem in krompirjem', 3, { pesa: 200, jajce: 110, krompir: 150, olje: 10 }, 'Peso in krompir skuhaj, nareži in zabeli z oljem in kisom. Zraven trdo kuhani jajci.'],
   ['Lečina solata z zelenjavo', 3, { leca: 60, '@surova': 200, olje: 10, kruh: 40 }, 'Lečo kuhaj 20 min, ohladi in zmešaj z narezano zelenjavo, oljem, kisom in peteršiljem.']
 ];
-const SLOTS = [['Zajtrk', 0, 0.25, '7:00'], ['Dopoldanska malica', 1, 0.10, '10:00'], ['Kosilo', 2, 0.35, '13:00'], ['Popoldanska malica', 1, 0.10, '16:00'], ['Večerja', 3, 0.20, '19:00']];
+// [ime, vrsta jedi (0 zajtrk/malica, 1 prigrizek, 2 kosilo, 3 večerja), utež energije, ura]; številke (id) so stalne, vrstni red dneva je SLOT_ORDER
+const SLOTS = [['Zajtrk', 0, 25, '7:00'], ['Dopoldanski prigrizek', 1, 10, '9:00'], ['Kosilo', 2, 35, '13:30'], ['Popoldanski prigrizek', 1, 10, '16:00'], ['Večerja', 3, 20, '19:00'], ['Malica', 0, 20, '10:30'], ['Prigrizek pred kosilom', 1, 8, '12:00']];
+const SLOT_ORDER = [0, 1, 5, 6, 2, 3, 4];
+const SLOT_PRESET = { 3: [0, 2, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 5, 2, 3, 4] };
 const FCAT = { zel: 'Zelenjava', sadje: 'Sadje', zita: 'Žita in krompir', strocnice: 'Stročnice', meso: 'Meso, ribe, jajca', mlecno: 'Mlečni izdelki', ostalo: 'Ostalo' };

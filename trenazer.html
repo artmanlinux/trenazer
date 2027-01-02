@@ -462,7 +462,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 <!-- ===================== ARHIV VADBE ===================== -->
 <section id="food" class="view hidden">
-  <header><h1 id="fdTitle">Prehrana</h1><div class="sub">Dnevni jedilnik s 5 obroki iz domačih, nepredelanih živil, prilagojen vadbi in cilju</div></header>
+  <header><h1 id="fdTitle">Prehrana</h1><div class="sub">Dnevni jedilnik s 3–7 obroki iz domačih, nepredelanih živil, prilagojen vadbi in cilju</div></header>
   <div id="foodBody" style="display:flex;flex-direction:column;gap:16px"></div>
 </section>
 
@@ -940,7 +940,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.37 · 2. 1. 2027';
+const APP_VERSION = '1.38 · 2. 1. 2027';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -3918,7 +3918,10 @@ const MEALS = [
   ['Rdeča pesa z jajcem in krompirjem', 3, { pesa: 200, jajce: 110, krompir: 150, olje: 10 }, 'Peso in krompir skuhaj, nareži in zabeli z oljem in kisom. Zraven trdo kuhani jajci.'],
   ['Lečina solata z zelenjavo', 3, { leca: 60, '@surova': 200, olje: 10, kruh: 40 }, 'Lečo kuhaj 20 min, ohladi in zmešaj z narezano zelenjavo, oljem, kisom in peteršiljem.']
 ];
-const SLOTS = [['Zajtrk', 0, 0.25, '7:00'], ['Dopoldanska malica', 1, 0.10, '10:00'], ['Kosilo', 2, 0.35, '13:00'], ['Popoldanska malica', 1, 0.10, '16:00'], ['Večerja', 3, 0.20, '19:00']];
+// [ime, vrsta jedi (0 zajtrk/malica, 1 prigrizek, 2 kosilo, 3 večerja), utež energije, ura]; številke (id) so stalne, vrstni red dneva je SLOT_ORDER
+const SLOTS = [['Zajtrk', 0, 25, '7:00'], ['Dopoldanski prigrizek', 1, 10, '9:00'], ['Kosilo', 2, 35, '13:30'], ['Popoldanski prigrizek', 1, 10, '16:00'], ['Večerja', 3, 20, '19:00'], ['Malica', 0, 20, '10:30'], ['Prigrizek pred kosilom', 1, 8, '12:00']];
+const SLOT_ORDER = [0, 1, 5, 6, 2, 3, 4];
+const SLOT_PRESET = { 3: [0, 2, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 5, 2, 3, 4] };
 const FCAT = { zel: 'Zelenjava', sadje: 'Sadje', zita: 'Žita in krompir', strocnice: 'Stročnice', meso: 'Meso, ribe, jajca', mlecno: 'Mlečni izdelki', ostalo: 'Ostalo' };
 
 /* ================= PREHRANA: dnevni načrt, energija glede na vadbo, hujšanje, beleženje, nakup ================= */
@@ -3996,10 +3999,12 @@ function mealCands(p, type, m, t) {
 }
 const macro = (k, g) => { const f = FOODS[k]; return [f[1] * g / 100, f[2] * g / 100, f[3] * g / 100, f[4] * g / 100]; };
 function roundG(k, g) { if (k === 'jajce') return Math.max(55, Math.round(g / 55) * 55); if (FOODS[k][5] === 'ostalo' && g < 30) return Math.max(5, Math.round(g / 5) * 5); return g < 60 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 10) * 10; }
+function mealSlots(p) { const s = ((p.nut || {}).slots || SLOT_PRESET[5]).filter((i) => SLOTS[i]); return SLOT_ORDER.filter((i) => s.includes(i)); }
+function slotShare(p, slot) { const s = mealSlots(p); return SLOTS[slot][2] / s.reduce((u, i) => u + SLOTS[i][2], 0); }
 function buildMeal(p, slot, t, target, swap, fx) {
-  const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = fx ? fx.bad : allowedTags(p), dis = fx ? fx.dis : dislikes(p);
+  const [name, type] = SLOTS[slot], share = slotShare(p, slot), m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = fx ? fx.bad : allowedTags(p), dis = fx ? fx.dis : dislikes(p);
   const hx = fx ? fx.hx : healthFoodEx(p, t), c = fx ? fx.c : mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
-  const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + (slot === 3 ? 3 : 0);
+  const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + ({ 3: 3, 5: 2, 6: 5 }[slot] || 0);
   const pick = c[((dn * stepK + off + (swap || 0)) % c.length + c.length) % c.length];
   const ing = [];
   for (const [k0, g] of Object.entries(pick.x[2])) { const k = resolveIng(k0, m, dn + slot, bad, dis, hx); if (k) ing.push({ k, g, veg: FOODS[k][5] === 'zel' || FOODS[k][5] === 'sadje' }); }
@@ -4018,7 +4023,7 @@ const famPeople = () => S.profiles.filter(nutReady);
 function famMembers(slot, fs) {
   fs = fs || famStore(); const ok = famPeople().map((q) => q.id);
   const l = (fs.slots && fs.slots[slot]) || (slot === 2 || slot === 4 ? ok : []);
-  return S.profiles.filter((q) => l.includes(q.id) && ok.includes(q.id));
+  return S.profiles.filter((q) => l.includes(q.id) && ok.includes(q.id) && mealSlots(q).includes(slot));
 }
 function famCtx(mem, slot, t) { // jed mora ustrezati omejitvam in zdravju vseh izbranih
   const type = SLOTS[slot][1], m = new Date(t).getMonth() + 1;
@@ -4036,7 +4041,7 @@ function famMeal(slot, t, mem, fs) {
 }
 function dayPlan(p, t, st, noFam) {
   const E = energy(p, t, st), d = st.days[dkey(t)] || {}, sw = d.sw || {}, fs = famStore();
-  const meals = SLOTS.map((_, i) => {
+  const meals = mealSlots(p).map((i) => {
     const mem = noFam ? [] : famMembers(i, fs);
     if (mem.length > 1 && mem.some((q) => q.id === p.id)) {
       const F = famMeal(i, t, mem, fs);
@@ -4101,7 +4106,7 @@ function renderFood() {
   $('foodBody').querySelectorAll('.fdday').forEach((b) => b.addEventListener('click', () => { S.fT = +b.dataset.t; renderFood(); }));
   if ($('fdPlan')) $('fdPlan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = fday(st, t); d.plan = b.dataset.v || undefined; saveF(p.id, st); renderFood(); });
   $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
-    const sl = b.dataset.swap, m = P.meals[+sl];
+    const sl = b.dataset.swap, m = P.meals.find((x) => x.slot === +sl);
     if (m.fam) { const fs = famStore(), k = dkey(t); fs.sw[k] = fs.sw[k] || {}; fs.sw[k][sl] = (fs.sw[k][sl] || 0) + 1; saveFam(fs); }
     else { const d = fday(st, t); d.sw = d.sw || {}; d.sw[sl] = (d.sw[sl] || 0) + 1; saveF(p.id, st); }
     renderFood(); }));
@@ -4112,7 +4117,7 @@ function renderFood() {
   $('foodBody').querySelectorAll('[data-fmall]').forEach((b) => b.addEventListener('click', () => {
     const sl = +b.dataset.fmall, fs = famStore(); fs.slots = fs.slots || {}; fs.slots[sl] = b.dataset.v === '1' ? famPeople().map((q) => q.id) : [p.id]; saveFam(fs); renderFood(); }));
   $('foodBody').querySelectorAll('[data-eatall]').forEach((b) => b.addEventListener('click', () => {
-    const sl = +b.dataset.eatall, m = P.meals[sl]; if (!m.fam) return;
+    const sl = +b.dataset.eatall, m = P.meals.find((x) => x.slot === sl); if (!m.fam) return;
     for (const x of m.fam.parts) { const s2 = x.q.id === p.id ? st : fstore(x.q.id), d2 = fday(s2, t); d2.e = d2.e || {}; d2.e[sl] = 1; saveF(x.q.id, s2); }
     toast('Vpisano za ' + m.fam.parts.map((x) => x.q.name).join(', ') + '.'); renderFood(); }));
   $('foodBody').querySelectorAll('[data-eat]').forEach((el) => el.addEventListener('change', () => { const d = fday(st, t); d.e = d.e || {}; const v = +el.value; if (v) d.e[el.dataset.eat] = v; else delete d.e[el.dataset.eat]; saveF(p.id, st); renderFood(); }));
@@ -4178,18 +4183,29 @@ function renderFoodSetCard() {
     ${minor ? '<div class="note">Kolesar je mlajši od 18 let, zato program hujšanja ne ponuja.</div>' : blocked ? '<div class="note" style="color:#ffb27a">Hujšanje je izklopljeno zaradi zdravstvenega stanja (glej Zdravje spodaj).</div>' : ''}
     <div><div style="font-weight:600;margin-bottom:6px">Prehranske omejitve</div><div class="fdchk">${DIETS.map(([k, l]) => `<label class="hchk"><input type="checkbox" data-diet="${k}" ${d[k] ? 'checked' : ''}><span style="font-size:14px">${l}</span></label>`).join('')}</div></div>
     <label class="field">Česa ne maraš (ločeno z vejico)<span class="inp"><input id="nsDis" value="${esc(d.dislike || '')}" placeholder="npr. jota, gobe, skuša"></span></label>
+    <div><div class="row between" style="flex-wrap:wrap;gap:8px;margin-bottom:6px"><span style="font-weight:600">Obroki v dnevu</span><div class="seg" id="nsSlotP">${[3, 5, 6].map((k) => `<button data-v="${k}">${k} obroki</button>`).join('').replace('5 obroki', '5 obrokov').replace('6 obroki', '6 obrokov')}</div></div>
+      <div class="fdchk" id="nsSlots">${SLOT_ORDER.map((i) => `<label class="hchk"><input type="checkbox" data-slot="${i}" ${mealSlots(p).includes(i) ? 'checked' : ''}><span style="font-size:14px">${SLOTS[i][0]} <span class="sub">${SLOTS[i][3]}</span></span></label>`).join('')}</div>
+      <div class="sub" id="nsSlotN" style="font-size:12px;margin-top:4px"></div></div>
     <label class="htog"><span><span style="font-size:15px">Beleži, kaj pojem</span><small>pri vsakem obroku označiš, koliko si pojedel, in lahko dodaš drugo hrano</small></span><input type="checkbox" id="nsLog" ${n.log ? 'checked' : ''}></label>
     <div class="row" style="justify-content:flex-end"><button class="btn primary" id="nsSave">Shrani prehrano</button></div>`;
   const upd = () => { const lose = $('nsGoal').value === 'lose'; el.querySelectorAll('.nsL').forEach((x) => { x.style.opacity = lose ? 1 : 0.4; x.querySelector('input,select').disabled = !lose; }); };
   $('nsGoal').addEventListener('change', upd); upd();
+  const slotSel = () => [...el.querySelectorAll('[data-slot]')].filter((x) => x.checked).map((x) => +x.dataset.slot);
+  const slotUpd = () => { const s = slotSel(), tot = s.reduce((u, i) => u + SLOTS[i][2], 0);
+    el.querySelectorAll('#nsSlotP button').forEach((b) => b.classList.toggle('on', SLOT_PRESET[b.dataset.v].length === s.length && SLOT_PRESET[b.dataset.v].every((i) => s.includes(i))));
+    $('nsSlotN').innerHTML = s.length < 2 ? '<span style="color:#ffb27a">Izberi vsaj 2 obroka.</span>' : 'Razdelitev energije: ' + SLOT_ORDER.filter((i) => s.includes(i)).map((i) => SLOTS[i][0].toLowerCase() + ' ' + Math.round(SLOTS[i][2] / tot * 100) + ' %').join(', ') + (s.some((i) => SLOTS[i][1] !== 1) ? '' : '. <span style="color:#ffb27a">Dodaj vsaj en glavni obrok.</span>'); };
+  el.querySelectorAll('[data-slot]').forEach((x) => x.addEventListener('change', slotUpd));
+  $('nsSlotP').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const s = SLOT_PRESET[b.dataset.v]; el.querySelectorAll('[data-slot]').forEach((x) => { x.checked = s.includes(+x.dataset.slot); }); slotUpd(); });
+  slotUpd();
   $('nsSave').addEventListener('click', () => {
     const goal = $('nsGoal').value, target = num($('nsTarget').value, 35, 200, NaN);
     if (goal === 'lose' && (!isFinite(target) || target >= p.kg)) { toast('Ciljna teža mora biti nižja od sedanje (' + fmt(p.kg, 1) + ' kg).'); return; }
     if (goal === 'lose' && p.cm && target / ((p.cm / 100) ** 2) < 18.5) { toast('Ta ciljna teža bi bila pod zdravo mejo (ITM 18,5). Izberi višjo.', 6000); return; }
+    const sl = slotSel(); if (sl.length < 2 || !sl.some((i) => SLOTS[i][1] !== 1)) { toast('Izberi vsaj 2 obroka, od tega vsaj en glavni (zajtrk, malica, kosilo ali večerja).', 6000); return; }
     const old = p.nut || {};
     p.pal = +$('nsPal').value;
     p.diet = { dislike: $('nsDis').value.trim() }; el.querySelectorAll('[data-diet]').forEach((x) => { if (x.checked) p.diet[x.dataset.diet] = true; });
-    p.nut = { goal, target: goal === 'lose' ? Math.round(target * 10) / 10 : null, pace: +$('nsPace').value, log: $('nsLog').checked, start: goal === 'lose' && (old.goal !== 'lose' || old.target !== target) ? Date.now() : old.start };
+    p.nut = { goal, target: goal === 'lose' ? Math.round(target * 10) / 10 : null, pace: +$('nsPace').value, log: $('nsLog').checked, slots: sl.length === 5 && SLOT_PRESET[5].every((i) => sl.includes(i)) ? undefined : SLOT_ORDER.filter((i) => sl.includes(i)), start: goal === 'lose' && (old.goal !== 'lose' || old.target !== target) ? Date.now() : old.start };
     if (goal === 'lose' && old.goal !== 'lose') { st.adj = 0; st.adjT = Date.now(); st.msg = null; saveF(p.id, st); }
     saveProfiles(); renderFoodSetCard(); if (typeof renderHealthSet === 'function') renderHealthSet(); toast('Prehrana shranjena.');
   });
