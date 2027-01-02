@@ -165,7 +165,7 @@ function renderProfiles() {
   const w = prof();
   $('navAv').style.background = w.color; $('navAv').textContent = (w.name || '?')[0].toUpperCase(); $('navName').textContent = w.name;
   $('pTitle').textContent = 'Podatki: ' + w.name;
-  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
+  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
   $('fHr').placeholder = 'iz starosti: ' + hrMaxAge(w.age);
   const tot = w.kg + w.bike;
   $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (208 − 0,7 × starost)'}.`;
@@ -173,11 +173,13 @@ function renderProfiles() {
   const sum = (k) => wk.reduce((a, x) => a + (x[k] || 0), 0);
   $('pMini').innerHTML = `<div><small>Ta teden</small><b>${wk.length}</b> <span class="sub">${wk.length === 1 ? 'vožnja' : wk.length === 2 ? 'vožnji' : wk.length < 5 && wk.length ? 'vožnje' : 'voženj'}</span></div><div><small>Čas</small><b>${hms(sum('time')).replace(/:\d\d$/, '')}</b> <span class="sub">h:min</span></div><div><small>Razdalja</small><b>${fmt(sum('dist') / 1000, 0)}</b> <span class="sub">km</span></div><div><small>Vzpon</small><b>${thou(sum('climbed'))}</b> <span class="sub">m</span></div>`;
   $('pDel').disabled = S.profiles.length < 2;
+  if (typeof renderFoodSetCard === 'function') renderFoodSetCard();
+  if (typeof renderHealthSet === 'function') renderHealthSet();
 }
 function renderWho() {
   $('whoList').innerHTML = S.profiles.map((p) => {
     const rs = myRides(p.id), last = rs.length ? Math.max(...rs.map((x) => x.date)) : null;
-    return `<button class="whoc" data-id="${esc(p.id)}"><span class="av" style="background:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span><b>${esc(p.name)}</b><small>${rs.length} ${rs.length === 1 ? 'vožnja' : rs.length === 2 ? 'vožnji' : rs.length > 2 && rs.length < 5 ? 'vožnje' : 'voženj'} · zadnjič ${ago(last)}</small><small>FTP ${p.ftp} W · ${fmt(p.kg, p.kg % 1 ? 1 : 0)} kg</small></button>`;
+    return `<button class="whoc" data-id="${esc(p.id)}"><span class="av" style="background:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span><b>${esc(p.name)}${p.pin ? ' 🔒' : ''}</b><small>${rs.length} ${rs.length === 1 ? 'vožnja' : rs.length === 2 ? 'vožnji' : rs.length > 2 && rs.length < 5 ? 'vožnje' : 'voženj'} · zadnjič ${ago(last)}</small><small>FTP ${p.ftp} W · ${fmt(p.kg, p.kg % 1 ? 1 : 0)} kg</small></button>`;
   }).join('') + '<button class="whoc add" id="pAdd"><span class="av" style="background:#232a33;color:#9aa4ae">+</span>Dodaj kolesarja</button>';
 }
 $('whoList').addEventListener('click', (e) => {
@@ -187,11 +189,12 @@ $('whoList').addEventListener('click', (e) => {
     S.profiles.push({ id, name: 'Kolesar ' + (S.profiles.length + 1), age: 35, kg: 70, ftp: 200, hr: null, bike: 8.5, spd: 85, color: COLORS[S.profiles.length % COLORS.length] });
     S.who = id; saveProfiles(); renderAll(); showView('settings'); $('fName').focus(); $('fName').select(); toast('Nov kolesar: vpiši ime, starost, težo in FTP.'); return;
   }
-  S.who = b.dataset.id; saveProfiles(); renderAll(); showView('train');
+  const q = S.profiles.find((x) => x.id === b.dataset.id), go = () => { S.who = q.id; saveProfiles(); renderAll(); showView('train'); };
+  if (q && q.pin && !S.pinOk[q.id]) askPin(q, go); else go();
 });
 $('navWho').addEventListener('click', () => { renderWho(); showView('who'); });
 const num = (v, lo, hi, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd']) {
+for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr']) {
   $(id).addEventListener('change', () => {
     const p = prof();
     p.name = $('fName').value.trim() || p.name;
@@ -201,6 +204,7 @@ for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd']) {
     p.hr = $('fHr').value.trim() ? Math.round(num($('fHr').value, 100, 230, 180)) : null;
     p.bike = num($('fBike').value, 3, 40, p.bike);
     p.spd = Math.round(num($('fSpd').value, 60, 120, spdOf(p)));
+    p.sex = $('fSex').value || undefined; p.cm = $('fCm').value.trim() ? Math.round(num($('fCm').value, 100, 230, 175)) : undefined; p.lthr = $('fLthr').value.trim() ? Math.round(num($('fLthr').value, 90, 220, 160)) : undefined;
     saveProfiles(); renderProfiles();
   });
 }
@@ -369,6 +373,7 @@ $('nmList').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.prev
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
+  if (v !== 'who' && S.profiles && prof().pin && !(S.pinOk || {})[S.who]) { renderWho(); v = 'who'; }
   if (v !== 'ride' && typeof vidStop === 'function') vidStop();
   for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride', 'nas', 'food']) $(id).classList.toggle('hidden', id !== v);
   if (v === 'food' && typeof renderFood === 'function') renderFood();
@@ -640,7 +645,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
-  vidStart(true);
+  vidStart(true); hReset();
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -685,11 +690,12 @@ function tick() {
   R.grade = here.grade; R.ele = here.ele;
   // grade for trainer: look slightly ahead (≈ 2 s) to compensate for trainer lag
   const g2 = routeAt(R.b, Math.min(R.b.length, R.x + Math.max(5, R.v * 2))).grade;
-  const gs = g2 * S.set.strength / 100;
+  const gs = hGrade(g2 * S.set.strength / 100);
   R.sent = gs;
   const ergNow = R.wo && !R.woSim && !(R.woSeg && R.woSeg.free);
   if (R.paused) { if (!ergNow) sendGrade(0); return; }
-  if (ergNow) sendErg(R.woTarget + R.corr); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
+  hTick();
+  if (ergNow) sendErg(hErg(R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
   const rho = 1.225 * Math.exp(-here.ele / 8500);
   R.v = stepSpeed(R.v, P, here.grade, R.mass, dt, rho);
   R.k = spdOf(R.p) / 100;
@@ -1717,5 +1723,5 @@ document.title = 'Trenažer ' + APP_VERSION;
   setTimeout(upgradeRides, 1500);
   if (!idb) toast('Shranjevanje v tem brskalniku ne deluje: poti in vožnje bodo pozabljene ob zaprtju.', 6000);
 })();
-window.__T = { energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
+window.__T = { hErg: (...x) => hErg(...x), hGrade: (...x) => hGrade(...x), HG: () => HG, energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
 }

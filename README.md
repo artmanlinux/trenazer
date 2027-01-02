@@ -36,6 +36,8 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - hitrost, kadenca, čas, razdalja, višina, kalorije;
   - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
 - **Prehrana** za vsakega kolesarja: dnevni jedilnik s 5 obroki iz domačih, nepredelanih in sezonskih živil po Slovenskih smernicah za prehrano 2025 (Krožnik ravnovesja) in priporočilih NIJZ; količine v gramih in priprava; energija se izračuna iz osnovne porabe (spol, višina, starost, teža, dnevna aktivnost) in vadbe tistega dne (opravljene vožnje ali načrtovana vadba); hujšanje z zmernim primanjkljajem (0,25–0,75 kg na teden, manjši primanjkljaj na dneve trdih treningov, varna spodnja meja, samodejni tedenski popravek glede na vpisano težo; za mlajše od 18 let hujšanja ni); prehranske omejitve (vegetarijansko, brez svinjine, rib, laktoze, glutena, jajc, oreščkov, »ne maram«); zamenjava jedi; neobvezno beleženje pojedenega; seznam za nakup za 1, 3 ali 7 dni.
+- **Zdravje** (v Nastavitvah, za vsakega kolesarja): omejitve zdravnika (najvišji utrip, moč, naklon; brez visoke intenzivnosti; beta blokatorji) in stanja (povišan tlak, sladkorna bolezen tip 2, holesterol, protin, kolena/hrbet, astma, nosečnost). Med vožnjo opozorilo ob meji utripa, v ERG samodejno zmanjšanje moči, na poti prepolovljen naklon; naklon in moč omejena; priporočila in jedilnik se prilagodijo. Pri stanjih, ki potrebujejo osebni načrt (ledvice, srce, ritem, inzulin, motnje hranjenja), se hujšanje in intenzivne vadbe izklopijo. Program ne postavlja diagnoz.
+- **PIN za kolesarja**: ob izbiri kolesarja program vpraša za PIN (zaščita v družini, ne pred vdorom).
 - **Statistika** za vsakega kolesarja, v petih zavihkih:
   - **Pregled:** seštevki (ta teden, mesec, leto, vse) s primerjavo z enakim delom prejšnjega obdobja; forma danes z barvno lestvico (preobremenjen, trening deluje, ravnovesje, svež) in oceno, čez koliko dni boš spočit; **priporočilo za danes** (vadba iz knjižnice, lažja možnost, pot ali počitek, z napovedjo forme za jutri); graf kondicije, utrujenosti in forme (6 tednov, 3 mesece, 1 leto); mesečni koledar voženj; obremenitev po tednih in conah moči s priporočenim razponom; krivulja moči in ocena FTP;
   - **Napredek:** letni cilji (razdalja, vzpon, FTP) z napovedjo; teža in W/kg skozi čas; jutranji utrip v mirovanju z opozorilom, ko je več dni višji od običajnega; mejniki (rekordi moči, kilometri, vzponi, W/kg, rednost);
@@ -98,6 +100,7 @@ Izvorne datoteke so v mapi `src/`:
 | `app.js` | program: zasloni, Bluetooth, vožnja |
 | `food.js` | prehrana: živila (hranilne vrednosti, sezona) in jedi |
 | `nutrition.js` | prehrana: energija, hujšanje, jedilnik, beleženje, seznam za nakup |
+| `health.js` | zdravje: omejitve zdravnika, stanja, prilagoditve vadbe in prehrane, PIN |
 | `video.js` | video poti: predvajanje po hitrosti, usklajevanje, obrezovanje |
 | `stats.js` | statistika: forma, starost, priporočila, napredek, kakovost, poti, uvoz s Karooja |
 | `app.css` | izgled |
@@ -122,7 +125,7 @@ python3 src/build.py
 **Drugo**
 - [ ] Aplikacija za Android (APK): obstoječi program v Capacitorju, Bluetooth prek Androida, podatki na NAS-u, APK izdela GitHub
 - [ ] Rekord na vzponu med vožnjo (najboljši čas in razlika v živo)
-- [ ] PIN za zavihek NAS
+- [ ] PIN za zavihek NAS (PIN za kolesarja je narejen)
 - [ ] Predpomnilnik za dolge videe (nekaj deset sekund vnaprej)
 - [x] Video poti, ki se predvaja glede na hitrost (posnetek z DJI Osmo Action 4 + sled s Karooja; videi v mapi na NAS-u)
 - [ ] Izvoz in uvoz vseh podatkov v eno datoteko (varnostna kopija)

@@ -41,6 +41,7 @@ const restHr = (pid) => { const st = rhrState(pid); return st.base || (st.last ?
 /* ---------- dodatni podatki vožnje (izračunani iz posnetka) ---------- */
 // hrTSS: obremenitev iz srčnega utripa, kadar ni merilca moči. Ura na pražnem utripu = 100.
 function hrTss(H, step, p, x) {
+  if (hlt(p).beta) return null; // zdravila znižajo utrip: obremenitev iz utripa bi bila prenizka
   const hs = H.filter((h) => h > 0); if (hs.length * step < 300) return null;
   const lthr = p.lthr || Math.round(0.89 * (x.hrmax || hrMax(p))), rest = restHr(p.id);
   let s = 0; for (const h of H) if (h > 0) { const f = clamp((h - rest) / (lthr - rest), 0, 1.25); s += f * f; }
@@ -158,10 +159,11 @@ function recommend(p, all, F) {
     else if (stale && F.ctl >= 20) { id = 'b-ramp'; why = 'Spočit si, FTP pa nisi preveril že več kot 8 tednov. Ramp test pokaže, ali so cone še prave.'; }
     else { id = low ? 'b-3030' : 'b-vo5x4'; why = 'Spočit si: najboljši dan za najtežjo vadbo.'; }
   }
+  const id0 = id; id = healthWorkout(p, id); if (id !== id0) why += ' Vadba je prilagojena tvojim zdravstvenim omejitvam.';
   const main = { id, tss: woTss(id, p) };
   const alts = [];
   const lighter = { 'b-vo5x4': 'b-ss3x12', 'b-3030': 'b-ss4x10', 'b-2x20': 'b-ss3x12', 'b-ss2x20': 'b-fat60', 'b-ss3x12': 'b-fat60', 'b-ss4x10': 'b-fat60', 'b-ramp': 'b-ss3x12', 'b-fat60': 'b-rec45', 'b-cad60': 'b-rec45', 'b-rec45': 'b-rec30', 'b-rec30': null }[id];
-  if (lighter) alts.push({ kind: 'wo', id: lighter, label: 'Lažje: ' + woById(lighter).name, tss: woTss(lighter, p) });
+  if (lighter && healthWorkout(p, lighter) !== id) alts.push({ kind: 'wo', id: healthWorkout(p, lighter), label: 'Lažje: ' + woById(healthWorkout(p, lighter)).name, tss: woTss(healthWorkout(p, lighter), p) });
   if (!rest && F.tsb >= F.thr && !rh.warn) {
     const rs = S.routes.slice().sort((a, b) => (b.fav - a.fav) || (myRides(p.id).filter((x) => x.routeId === b.id).length - myRides(p.id).filter((x) => x.routeId === a.id).length));
     const target = Math.max(main.tss, 50), r = rs.sort((a, b) => Math.abs(routeTss(a, p) - target) - Math.abs(routeTss(b, p) - target))[0];

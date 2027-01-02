@@ -288,3 +288,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .fdchk{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px}
 .fdbar{height:14px;background:#0d1014}.fdbar i{height:100%;background:var(--acc)!important}
 @media(max-width:900px){.fdweek{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* zdravje */
+.hcard{border:1px solid #27405e;background:linear-gradient(180deg,#151d28,var(--card))}
+.hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.hgrid{grid-template-columns:1fr}}
+.hplan{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.htog,.hchk{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:9px 12px;border-radius:10px;background:var(--card2);cursor:pointer}
+.hchk{justify-content:flex-start}.hchk input,.htog input{width:20px;height:20px;flex:none;accent-color:var(--acc);margin-top:1px}
+.htog>span,.hchk>span{display:flex;flex-direction:column;gap:2px}.htog small,.hchk small{font-size:12px;color:var(--mute)}
+.hchk:has(input:checked){background:#2a2414;outline:1px solid #ffc93c66}.hchk.warn:has(input:checked){background:#2a1d14;outline-color:#ff9d3d88}
+.halert{display:flex;gap:12px;align-items:center;background:#2a1a1a;border:1px solid #ff5b4d;border-radius:14px;padding:10px 16px;font-size:16px;color:#ffd9d4;z-index:5}
+.met.hwarn{outline:2px solid #ff5b4d;background:#2a1a1a}
+#pinDlg[open]{display:flex;flex-direction:column;gap:12px;width:min(380px,92vw)}

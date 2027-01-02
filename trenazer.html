@@ -298,6 +298,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .fdbar{height:14px;background:#0d1014}.fdbar i{height:100%;background:var(--acc)!important}
 @media(max-width:900px){.fdweek{grid-template-columns:repeat(4,minmax(0,1fr))}}
 
+/* zdravje */
+.hcard{border:1px solid #27405e;background:linear-gradient(180deg,#151d28,var(--card))}
+.hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media(max-width:900px){.hgrid{grid-template-columns:1fr}}
+.hplan{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.htog,.hchk{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:9px 12px;border-radius:10px;background:var(--card2);cursor:pointer}
+.hchk{justify-content:flex-start}.hchk input,.htog input{width:20px;height:20px;flex:none;accent-color:var(--acc);margin-top:1px}
+.htog>span,.hchk>span{display:flex;flex-direction:column;gap:2px}.htog small,.hchk small{font-size:12px;color:var(--mute)}
+.hchk:has(input:checked){background:#2a2414;outline:1px solid #ffc93c66}.hchk.warn:has(input:checked){background:#2a1d14;outline-color:#ff9d3d88}
+.halert{display:flex;gap:12px;align-items:center;background:#2a1a1a;border:1px solid #ff5b4d;border-radius:14px;padding:10px 16px;font-size:16px;color:#ffd9d4;z-index:5}
+.met.hwarn{outline:2px solid #ff5b4d;background:#2a1a1a}
+#pinDlg[open]{display:flex;flex-direction:column;gap:12px;width:min(380px,92vw)}
+
 </style>
 </head>
 <body>
@@ -325,16 +338,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 <!-- ===================== NASTAVITVE ===================== -->
 <section id="settings" class="view hidden">
-  <header><h1>Nastavitve</h1><div class="sub">Kolesar, naprave in način vožnje · shranjeno na tem računalniku</div></header>
+  <header><h1>Nastavitve</h1><div class="sub">Vsi podatki o kolesarju (osnovno, kolesarjenje, prehrana, zdravje), naprave in način vožnje</div></header>
   <div class="setup-grid">
     <section class="card">
-      <div class="row between"><h2 id="pTitle">Tvoji podatki</h2><span class="sub" style="font-size:13px">Shranjeno na tem računalniku</span></div>
+      <div class="row between"><h2 id="pTitle">Tvoji podatki</h2><span class="sub" style="font-size:13px">osnovno in kolesarjenje</span></div>
       <div class="fields">
         <label class="field">Ime<span class="inp"><input id="fName" maxlength="20"></span></label>
         <label class="field">Starost<span class="inp"><input id="fAge" type="number" min="5" max="99"><span>let</span></span></label>
         <label class="field">Teža<span class="inp"><input id="fKg" type="number" min="20" max="200" step="0.1"><span>kg</span></span></label>
         <label class="field">FTP<span class="inp"><input id="fFtp" type="number" min="50" max="600"><span>W</span></span></label>
+        <label class="field">Spol<select id="fSex" class="inp" style="height:44px;color:var(--ink)"><option value="">—</option><option value="m">moški</option><option value="f">ženska</option></select></label>
+        <label class="field">Višina<span class="inp"><input id="fCm" type="number" min="100" max="230" placeholder="cm"><span>cm</span></span></label>
         <label class="field">Maks. utrip (neobvezno)<span class="inp"><input id="fHr" type="number" min="100" max="230" placeholder="iz starosti"><span>utr</span></span></label>
+        <label class="field">Pražni utrip (neobvezno)<span class="inp"><input id="fLthr" type="number" min="90" max="220" placeholder="ocena"><span>utr</span></span></label>
         <label class="field">Teža kolesa<span class="inp"><input id="fBike" type="number" min="3" max="40" step="0.1"><span>kg</span></span></label>
         <label class="field">Hitrost v programu<span class="inp"><input id="fSpd" type="number" min="60" max="120" step="1"><span>%</span></span></label>
       </div>
@@ -365,6 +381,8 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <label class="row" style="font-size:15px;color:#c9d1d9"><input id="demo" type="checkbox" style="width:20px;height:20px;accent-color:var(--acc)"> Testni način brez naprav (moč nastaviš z drsnikom)</label>
     </section>
 
+    <section class="card" style="grid-column:1/-1" id="setFood"></section>
+    <section class="card hcard" style="grid-column:1/-1" id="setHealth"></section>
     <section class="card" style="grid-column:1/-1">
       <div class="row between" style="flex-wrap:wrap"><h2>O programu</h2><span class="pill">Verzija <b id="appVer" style="color:var(--acc);margin-left:6px"></b></span></div>
       <div id="syncSt" style="font-size:14px"></div>
@@ -543,6 +561,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
   </div>
 </dialog>
+<dialog id="pinDlg">
+  <h1 style="font-size:30px">PIN za <span id="pinWho"></span></h1>
+  <span class="inp"><input id="pinIn" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="PIN"></span>
+  <div id="pinErr" style="color:#ff8a8d;font-size:14px;min-height:18px"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="pinNo">Prekliči</button><button class="btn primary" id="pinGo">Odkleni</button></div>
+</dialog>
 <dialog id="nmDlg">
   <h1 style="font-size:30px">Ime poti</h1>
   <div class="sub">Poimenuj pot, da jo boš lažje našel, npr. po krajih, skozi katere pelje. Ime lahko pozneje spremeniš v Knjižnici.</div>
@@ -615,6 +639,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <button id="end" class="btn" style="background:var(--red);border:0;color:#fff">Končaj</button>
     </div>
   </header>
+  <div id="hAlert" class="halert hidden" role="alert"></div>
   <div class="rgrid">
     <div class="top">
       <div class="woT hidden" id="woT">
@@ -681,6 +706,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
     <svg id="vfProf" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="vfClip"><rect id="vfClipR" x="0" y="0" width="0" height="60"/></clipPath></defs><path id="vfPa" fill="#ffffff" opacity=".25"/><path id="vfPb" fill="#ffc93c" opacity=".9" clip-path="url(#vfClip)"/><line id="vfMk" x1="0" x2="0" y1="0" y2="60" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
   </div>
+  <div id="hAlert2" class="halert hidden" role="alert" style="position:absolute;left:24px;right:24px;top:140px"></div>
   <div id="vLoad2" class="vload hidden">Nalagam video …</div>
 </div>
 <dialog id="endDlg">
@@ -903,7 +929,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.34 · 1. 1. 2027';
+const APP_VERSION = '1.35 · 2. 1. 2027';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1068,7 +1094,7 @@ function renderProfiles() {
   const w = prof();
   $('navAv').style.background = w.color; $('navAv').textContent = (w.name || '?')[0].toUpperCase(); $('navName').textContent = w.name;
   $('pTitle').textContent = 'Podatki: ' + w.name;
-  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
+  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
   $('fHr').placeholder = 'iz starosti: ' + hrMaxAge(w.age);
   const tot = w.kg + w.bike;
   $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (208 − 0,7 × starost)'}.`;
@@ -1076,11 +1102,13 @@ function renderProfiles() {
   const sum = (k) => wk.reduce((a, x) => a + (x[k] || 0), 0);
   $('pMini').innerHTML = `<div><small>Ta teden</small><b>${wk.length}</b> <span class="sub">${wk.length === 1 ? 'vožnja' : wk.length === 2 ? 'vožnji' : wk.length < 5 && wk.length ? 'vožnje' : 'voženj'}</span></div><div><small>Čas</small><b>${hms(sum('time')).replace(/:\d\d$/, '')}</b> <span class="sub">h:min</span></div><div><small>Razdalja</small><b>${fmt(sum('dist') / 1000, 0)}</b> <span class="sub">km</span></div><div><small>Vzpon</small><b>${thou(sum('climbed'))}</b> <span class="sub">m</span></div>`;
   $('pDel').disabled = S.profiles.length < 2;
+  if (typeof renderFoodSetCard === 'function') renderFoodSetCard();
+  if (typeof renderHealthSet === 'function') renderHealthSet();
 }
 function renderWho() {
   $('whoList').innerHTML = S.profiles.map((p) => {
     const rs = myRides(p.id), last = rs.length ? Math.max(...rs.map((x) => x.date)) : null;
-    return `<button class="whoc" data-id="${esc(p.id)}"><span class="av" style="background:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span><b>${esc(p.name)}</b><small>${rs.length} ${rs.length === 1 ? 'vožnja' : rs.length === 2 ? 'vožnji' : rs.length > 2 && rs.length < 5 ? 'vožnje' : 'voženj'} · zadnjič ${ago(last)}</small><small>FTP ${p.ftp} W · ${fmt(p.kg, p.kg % 1 ? 1 : 0)} kg</small></button>`;
+    return `<button class="whoc" data-id="${esc(p.id)}"><span class="av" style="background:${p.color}">${esc((p.name || '?')[0].toUpperCase())}</span><b>${esc(p.name)}${p.pin ? ' 🔒' : ''}</b><small>${rs.length} ${rs.length === 1 ? 'vožnja' : rs.length === 2 ? 'vožnji' : rs.length > 2 && rs.length < 5 ? 'vožnje' : 'voženj'} · zadnjič ${ago(last)}</small><small>FTP ${p.ftp} W · ${fmt(p.kg, p.kg % 1 ? 1 : 0)} kg</small></button>`;
   }).join('') + '<button class="whoc add" id="pAdd"><span class="av" style="background:#232a33;color:#9aa4ae">+</span>Dodaj kolesarja</button>';
 }
 $('whoList').addEventListener('click', (e) => {
@@ -1090,11 +1118,12 @@ $('whoList').addEventListener('click', (e) => {
     S.profiles.push({ id, name: 'Kolesar ' + (S.profiles.length + 1), age: 35, kg: 70, ftp: 200, hr: null, bike: 8.5, spd: 85, color: COLORS[S.profiles.length % COLORS.length] });
     S.who = id; saveProfiles(); renderAll(); showView('settings'); $('fName').focus(); $('fName').select(); toast('Nov kolesar: vpiši ime, starost, težo in FTP.'); return;
   }
-  S.who = b.dataset.id; saveProfiles(); renderAll(); showView('train');
+  const q = S.profiles.find((x) => x.id === b.dataset.id), go = () => { S.who = q.id; saveProfiles(); renderAll(); showView('train'); };
+  if (q && q.pin && !S.pinOk[q.id]) askPin(q, go); else go();
 });
 $('navWho').addEventListener('click', () => { renderWho(); showView('who'); });
 const num = (v, lo, hi, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd']) {
+for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr']) {
   $(id).addEventListener('change', () => {
     const p = prof();
     p.name = $('fName').value.trim() || p.name;
@@ -1104,6 +1133,7 @@ for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd']) {
     p.hr = $('fHr').value.trim() ? Math.round(num($('fHr').value, 100, 230, 180)) : null;
     p.bike = num($('fBike').value, 3, 40, p.bike);
     p.spd = Math.round(num($('fSpd').value, 60, 120, spdOf(p)));
+    p.sex = $('fSex').value || undefined; p.cm = $('fCm').value.trim() ? Math.round(num($('fCm').value, 100, 230, 175)) : undefined; p.lthr = $('fLthr').value.trim() ? Math.round(num($('fLthr').value, 90, 220, 160)) : undefined;
     saveProfiles(); renderProfiles();
   });
 }
@@ -1272,6 +1302,7 @@ $('nmList').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.prev
 /* ---------------- routes view ---------------- */
 const FILT = ['Vse', 'Klanci', 'Ravninske', 'Priljubljene'];
 function showView(v) {
+  if (v !== 'who' && S.profiles && prof().pin && !(S.pinOk || {})[S.who]) { renderWho(); v = 'who'; }
   if (v !== 'ride' && typeof vidStop === 'function') vidStop();
   for (const id of ['who', 'train', 'library', 'settings', 'weditor', 'archive', 'ride', 'nas', 'food']) $(id).classList.toggle('hidden', id !== v);
   if (v === 'food' && typeof renderFood === 'function') renderFood();
@@ -1543,7 +1574,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['woCtl', 'woT', 'woCard']) $(id).classList.toggle('hidden', !wo);
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
-  vidStart(true);
+  vidStart(true); hReset();
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -1588,11 +1619,12 @@ function tick() {
   R.grade = here.grade; R.ele = here.ele;
   // grade for trainer: look slightly ahead (≈ 2 s) to compensate for trainer lag
   const g2 = routeAt(R.b, Math.min(R.b.length, R.x + Math.max(5, R.v * 2))).grade;
-  const gs = g2 * S.set.strength / 100;
+  const gs = hGrade(g2 * S.set.strength / 100);
   R.sent = gs;
   const ergNow = R.wo && !R.woSim && !(R.woSeg && R.woSeg.free);
   if (R.paused) { if (!ergNow) sendGrade(0); return; }
-  if (ergNow) sendErg(R.woTarget + R.corr); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
+  hTick();
+  if (ergNow) sendErg(hErg(R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
   const rho = 1.225 * Math.exp(-here.ele / 8500);
   R.v = stepSpeed(R.v, P, here.grade, R.mass, dt, rho);
   R.k = spdOf(R.p) / 100;
@@ -2630,6 +2662,7 @@ const restHr = (pid) => { const st = rhrState(pid); return st.base || (st.last ?
 /* ---------- dodatni podatki vožnje (izračunani iz posnetka) ---------- */
 // hrTSS: obremenitev iz srčnega utripa, kadar ni merilca moči. Ura na pražnem utripu = 100.
 function hrTss(H, step, p, x) {
+  if (hlt(p).beta) return null; // zdravila znižajo utrip: obremenitev iz utripa bi bila prenizka
   const hs = H.filter((h) => h > 0); if (hs.length * step < 300) return null;
   const lthr = p.lthr || Math.round(0.89 * (x.hrmax || hrMax(p))), rest = restHr(p.id);
   let s = 0; for (const h of H) if (h > 0) { const f = clamp((h - rest) / (lthr - rest), 0, 1.25); s += f * f; }
@@ -2747,10 +2780,11 @@ function recommend(p, all, F) {
     else if (stale && F.ctl >= 20) { id = 'b-ramp'; why = 'Spočit si, FTP pa nisi preveril že več kot 8 tednov. Ramp test pokaže, ali so cone še prave.'; }
     else { id = low ? 'b-3030' : 'b-vo5x4'; why = 'Spočit si: najboljši dan za najtežjo vadbo.'; }
   }
+  const id0 = id; id = healthWorkout(p, id); if (id !== id0) why += ' Vadba je prilagojena tvojim zdravstvenim omejitvam.';
   const main = { id, tss: woTss(id, p) };
   const alts = [];
   const lighter = { 'b-vo5x4': 'b-ss3x12', 'b-3030': 'b-ss4x10', 'b-2x20': 'b-ss3x12', 'b-ss2x20': 'b-fat60', 'b-ss3x12': 'b-fat60', 'b-ss4x10': 'b-fat60', 'b-ramp': 'b-ss3x12', 'b-fat60': 'b-rec45', 'b-cad60': 'b-rec45', 'b-rec45': 'b-rec30', 'b-rec30': null }[id];
-  if (lighter) alts.push({ kind: 'wo', id: lighter, label: 'Lažje: ' + woById(lighter).name, tss: woTss(lighter, p) });
+  if (lighter && healthWorkout(p, lighter) !== id) alts.push({ kind: 'wo', id: healthWorkout(p, lighter), label: 'Lažje: ' + woById(healthWorkout(p, lighter)).name, tss: woTss(healthWorkout(p, lighter), p) });
   if (!rest && F.tsb >= F.thr && !rh.warn) {
     const rs = S.routes.slice().sort((a, b) => (b.fav - a.fav) || (myRides(p.id).filter((x) => x.routeId === b.id).length - myRides(p.id).filter((x) => x.routeId === a.id).length));
     const target = Math.max(main.tss, 50), r = rs.sort((a, b) => Math.abs(routeTss(a, p) - target) - Math.abs(routeTss(b, p) - target))[0];
@@ -3897,15 +3931,16 @@ function energy(p, t, st) {
   const d = st.days[dkey(t)] || {}, pl = dayKey(t) >= dayKey(Date.now()) ? planKcal(p, d.plan) : { k: 0, lab: '' };
   const ex = Math.max(rideK, pl.k);
   const minor = isMinor(p), n = p.nut || {};
-  const lose = !minor && n.goal === 'lose' && n.target && n.target < kg;
+  const lose = !minor && !loseBlocked(p) && n.goal === 'lose' && n.target && n.target < kg;
   let def = 0;
   if (lose) { def = Math.min((n.pace || 0.5) * 7700 / 7, 0.2 * base); if (ex > 700) def *= 0.7; } // na dneve trdih treningov manjši primanjkljaj
   const adj = lose ? (st.adj || 0) : 0;
   const floor = Math.max(bmr * 1.05, p.sex === 'f' ? 1200 : 1500);
-  let target = base + ex - def + adj; const floored = target < floor; target = Math.max(target, floor);
+  const preg = !!hlt(p).cond.preg;
+  let target = base + ex - def + adj + (preg ? 300 : 0); const floored = target < floor; target = Math.max(target, floor);
   target = Math.round(target / 10) * 10;
   const prot = kg * (lose ? 1.6 : 1.4), fat = target * 0.28 / 9, carb = Math.max(0, (target - prot * 4 - fat * 9) / 4);
-  return { bmr, base, ex, rideK, pl, rides, def, adj, target, floor, floored, lose, minor, prot, fat, carb };
+  return { bmr, base, ex, rideK, pl, rides, def, adj, target, floor, floored, lose, minor, prot, fat, carb, preg };
 }
 // samodejni popravek enkrat na teden glede na to, kako se spreminja teža
 function nutAdapt(p, st) {
@@ -3929,25 +3964,25 @@ function allowedTags(p) { const d = p.diet || {}; let x = ''; for (const [k, , t
 function dislikes(p) { return String((p.diet || {}).dislike || '').toLowerCase().split(/[,;]+/).map((s) => s.trim()).filter((s) => s.length > 2); }
 const inSeason = (k, m) => { const f = FOODS[k]; return !f[7] || f[7].includes(m); };
 function foodOk(k, bad, dis) { const f = FOODS[k]; if (!f) return false; for (const c of f[6]) if (bad.includes(c)) return false; return !dis.some((w) => f[0].toLowerCase().includes(w) || k.includes(w)); }
-function resolveIng(k, m, seed, bad, dis) {
+function resolveIng(k, m, seed, bad, dis, hx) {
   if (!k.startsWith('@')) return k;
-  const opts = FGROUP[k].filter((q) => inSeason(q, m) && foodOk(q, bad, dis));
+  const opts = FGROUP[k].filter((q) => inSeason(q, m) && foodOk(q, bad, dis) && !(hx || []).includes(q));
   return opts.length ? opts[seed % opts.length] : null;
 }
-function mealCands(p, type, m) {
-  const bad = allowedTags(p), dis = dislikes(p);
-  return MEALS.map((x, i) => ({ x, i })).filter(({ x }) => x[1] === type && Object.keys(x[2]).every((k) => k.startsWith('@') ? FGROUP[k].some((q) => inSeason(q, m) && foodOk(q, bad, dis)) : foodOk(k, bad, dis))
+function mealCands(p, type, m, t) {
+  const bad = allowedTags(p), dis = dislikes(p), hx = healthFoodEx(p, t);
+  return MEALS.map((x, i) => ({ x, i })).filter(({ x }) => x[1] === type && Object.keys(x[2]).every((k) => k.startsWith('@') ? FGROUP[k].some((q) => inSeason(q, m) && foodOk(q, bad, dis) && !hx.includes(q)) : foodOk(k, bad, dis) && !hx.includes(k))
     && !dis.some((w) => x[0].toLowerCase().includes(w)));
 }
 const macro = (k, g) => { const f = FOODS[k]; return [f[1] * g / 100, f[2] * g / 100, f[3] * g / 100, f[4] * g / 100]; };
 function roundG(k, g) { if (k === 'jajce') return Math.max(55, Math.round(g / 55) * 55); if (FOODS[k][5] === 'ostalo' && g < 30) return Math.max(5, Math.round(g / 5) * 5); return g < 60 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 10) * 10; }
 function buildMeal(p, slot, t, target, swap) {
   const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = allowedTags(p), dis = dislikes(p);
-  const c = mealCands(p, type, m); if (!c.length) return { slot, name, none: true };
+  const hx = healthFoodEx(p, t), c = mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
   const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + (slot === 3 ? 3 : 0);
   const pick = c[((dn * stepK + off + (swap || 0)) % c.length + c.length) % c.length];
   const ing = [];
-  for (const [k0, g] of Object.entries(pick.x[2])) { const k = resolveIng(k0, m, dn + slot, bad, dis); if (k) ing.push({ k, g, veg: FOODS[k][5] === 'zel' || FOODS[k][5] === 'sadje' }); }
+  for (const [k0, g] of Object.entries(pick.x[2])) { const k = resolveIng(k0, m, dn + slot, bad, dis, hx); if (k) ing.push({ k, g, veg: FOODS[k][5] === 'zel' || FOODS[k][5] === 'sadje' }); }
   const tk = target * share, vegK = ing.filter((q) => q.veg).reduce((u, q) => u + macro(q.k, q.g)[0], 0), othK = ing.filter((q) => !q.veg).reduce((u, q) => u + macro(q.k, q.g)[0], 0);
   const f = tk / Math.max(1, vegK + othK), fv = clamp(f, 0.8, 1.35), fo = clamp((tk - vegK * fv) / Math.max(1, othK), 0.4, 2.6);
   let kc = 0, pr = 0, cb = 0, ft = 0;
@@ -3961,11 +3996,12 @@ function dayPlan(p, t, st) {
 }
 
 /* ---------- zaslon ---------- */
-S.fT = Date.now(); S.fSet = false; S.fShop = 3;
+S.fT = Date.now(); S.fShop = 3;
+function goFoodSet() { showView('settings'); setTimeout(() => { const e = $('setFood'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
 function renderFood() {
   const p = prof(), st = fstore(p.id);
   $('fdTitle').textContent = 'Prehrana · ' + p.name;
-  if (!nutReady(p) || S.fSet) { renderFoodSet(p, st); return; }
+  if (!nutReady(p)) { $('foodBody').innerHTML = `<section class="card" style="max-width:760px"><h2>Najprej vpiši svoje podatke</h2><div class="sub">Za izračun energije potrebujem spol in višino kolesarja ${esc(p.name)}. Vpišeš ju v Nastavitvah, kjer so zdaj vsi podatki o kolesarju: osnovni podatki, prehrana in zdravje.</div><button class="btn primary big" id="fdGoSet">Odpri nastavitve</button></section>`; $('fdGoSet').addEventListener('click', goFoodSet); return; }
   nutAdapt(p, st);
   const t = S.fT, P = dayPlan(p, t, st), E = P.E, today = dayKey(Date.now()), isT = dayKey(t) === today, fut = dayKey(t) >= today, logOn = !!(p.nut || {}).log;
   const wk = ['ned', 'pon', 'tor', 'sre', 'čet', 'pet', 'sob'], dl = isT ? 'Danes' : dayKey(t) === dayKey(Date.now() + DAY) ? 'Jutri' : dayKey(t) === dayKey(Date.now() - DAY) ? 'Včeraj' : '';
@@ -3994,6 +4030,7 @@ function renderFood() {
       ${fut ? `<div class="row" style="flex-wrap:wrap;gap:8px"><span class="sub" style="font-size:13px">${E.rides.length ? 'Bom še vozil:' : 'Vadba ta dan:'}</span><div class="seg" id="fdPlan">${[['', 'Brez'], ['reco', 'Priporočena vadba'], ['h1', '1 h lahko'], ['h2', '2 h']].map(([v, l]) => `<button data-v="${v}" class="${(P.d.plan || '') === v ? 'on' : ''}">${l}</button>`).join('')}</div>${E.pl.k ? `<span class="sub" style="font-size:13px">${esc(E.pl.lab)} · ~${thou(E.pl.k)} kcal</span>` : ''}</div>` : ''}
       ${logOn ? `<div><div class="row between sub" style="font-size:13px"><span>Pojedeno <b style="color:var(--ink)">${thou(eaten)}</b> od ${thou(E.target)} kcal</span><span>${eaten <= E.target ? 'ostane ' + thou(E.target - eaten) : 'čez za ' + thou(eaten - E.target)} kcal</span></div><div class="wobar fdbar"><i style="width:${Math.min(100, eaten / E.target * 100).toFixed(1)}%;${eaten > E.target * 1.05 ? 'background:#ff9d3d!important' : ''}"></i></div></div>` : ''}
       ${loseInfo}
+      ${E.preg ? '<div class="note">Nosečnost ali dojenje: +300 kcal, brez hujšanja.</div>' : ''}${needPlan(p) ? '<div class="note" style="color:#ffb27a">Za tvoje zdravstveno stanje je potreben osebni načrt zdravnika ali dietetika. Jedilnik je splošen predlog, hujšanje je izklopljeno.</div>' : ''}
       ${E.minor ? '<div class="note">Za otroke in mladostnike program ne predlaga hujšanja, samo uravnoteženo prehrano za rast in šport. Količine so ocena; lačen otrok naj poje več.</div>' : ''}
     </section>
     <section class="card"><h2>Nasveti za ta dan</h2>${foodTips(p, E)}</section>
@@ -4007,7 +4044,7 @@ function renderFood() {
   $('fdP').addEventListener('click', () => { S.fT = addDays(S.fT, -1); renderFood(); });
   $('fdN').addEventListener('click', () => { S.fT = addDays(S.fT, 1); renderFood(); });
   if ($('fdToday')) $('fdToday').addEventListener('click', () => { S.fT = Date.now(); renderFood(); });
-  $('fdSetB').addEventListener('click', () => { S.fSet = true; renderFood(); });
+  $('fdSetB').addEventListener('click', goFoodSet);
   $('foodBody').querySelectorAll('.fdday').forEach((b) => b.addEventListener('click', () => { S.fT = +b.dataset.t; renderFood(); }));
   if ($('fdPlan')) $('fdPlan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = fday(st, t); d.plan = b.dataset.v || undefined; saveF(p.id, st); renderFood(); });
   $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => { const d = fday(st, t); d.sw = d.sw || {}; d.sw[b.dataset.swap] = (d.sw[b.dataset.swap] || 0) + 1; saveF(p.id, st); renderFood(); }));
@@ -4040,6 +4077,7 @@ function foodTips(p, E) {
     tips.push('Na trenažerju se močno potiš: pij med vožnjo, približno 0,5–0,75 l na uro.');
   } else tips.push('Dan brez vadbe: obroki so manjši, več zelenjave. To je del regeneracije.');
   if (E.lose) tips.push('Pri hujšanju ne izpuščaj obrokov in beljakovin: ohranjajo mišice in sitost. Na dneve trdih treningov je primanjkljaj manjši, da imaš dovolj moči.');
+  for (const x of healthTips(p)) tips.push(x);
   tips.push('Polovico krožnika naj bo zelenjava, četrtina beljakovinsko in četrtina škrobno živilo. Za žejo voda ali nesladkan čaj.');
   return '<ul class="fdtips">' + tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
 }
@@ -4051,44 +4089,206 @@ function shopList(p, st) {
   return `<div class="fdshop">${Object.keys(FCAT).filter((c) => by[c]).map((c) => `<div><b style="font-size:14px">${FCAT[c]}</b>${by[c].sort((a, b) => FOODS[a[0]][0].localeCompare(FOODS[b[0]][0], 'sl')).map(([k, g]) => `<label class="row" style="gap:8px;font-size:14px" data-line="${esc(FOODS[k][0] + ' – ' + fmtQ(k, g))}"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--acc)"> <span style="flex:1">${esc(FOODS[k][0])}</span><span class="sub">${fmtQ(k, g)}</span></label>`).join('')}</div>`).join('')}</div>
     <div class="sub" style="font-size:12px">Količine so seštete za ${S.fShop === 1 ? 'izbrani dan' : S.fShop + ' dni od izbranega dne'}, surovo oz. suho. Začimbe, sol, kis in limona niso všteti.</div>`;
 }
-function renderFoodSet(p, st) {
-  const n = p.nut || {}, d = p.diet || {}, minor = isMinor(p);
-  $('foodBody').innerHTML = `<section class="card" style="max-width:860px">
-    <h2>Nastavitve prehrane za kolesarja ${esc(p.name)}</h2>
-    <div class="sub" style="font-size:13px">Za izračun osnovne porabe potrebujem spol in višino. Starost (${p.age} let) in težo (${fmt(p.kg, 1)} kg) program že pozna; težo spremeniš v Nastavitvah ali v Statistiki.</div>
-    <div class="fields">
-      <label class="field">Spol<select id="nsSex" class="inp" style="height:44px;color:var(--ink)"><option value="">izberi</option><option value="m"${p.sex === 'm' ? ' selected' : ''}>moški</option><option value="f"${p.sex === 'f' ? ' selected' : ''}>ženska</option></select></label>
-      <label class="field">Višina<span class="inp"><input id="nsCm" inputmode="numeric" value="${p.cm || ''}" placeholder="178"><span>cm</span></span></label>
-      <label class="field" style="grid-column:span 2">Dnevna aktivnost brez kolesarjenja<select id="nsPal" class="inp" style="height:44px;color:var(--ink)">${PAL.map(([v, l]) => `<option value="${v}"${(p.pal || 1.4) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-    </div>
-    <div class="fields">
-      <label class="field">Cilj<select id="nsGoal" class="inp" style="height:44px;color:var(--ink)"><option value="keep">Ohranjam težo</option>${minor ? '' : `<option value="lose"${n.goal === 'lose' ? ' selected' : ''}>Hujšam</option>`}</select></label>
+function renderFoodSetCard() {
+  const p = prof(), st = fstore(p.id), el = $('setFood'); if (!el) return;
+  const n = p.nut || {}, d = p.diet || {}, minor = isMinor(p), blocked = loseBlocked(p);
+  el.innerHTML = `<div class="row between" style="flex-wrap:wrap"><h2>Prehrana</h2><span class="sub" style="font-size:13px">${nutReady(p) ? 'za zavihek Prehrana' : '<span style="color:#ffd77a">zgoraj vpiši spol in višino</span>'}</span></div>
+    <div class="fields" style="grid-template-columns:2fr 1fr 1fr 1.4fr">
+      <label class="field">Dnevna aktivnost brez kolesarjenja<select id="nsPal" class="inp" style="height:44px;color:var(--ink)">${PAL.map(([v, l]) => `<option value="${v}"${(p.pal || 1.4) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field">Cilj<select id="nsGoal" class="inp" style="height:44px;color:var(--ink)"><option value="keep">Ohranjam težo</option>${minor || blocked ? '' : `<option value="lose"${n.goal === 'lose' ? ' selected' : ''}>Hujšam</option>`}</select></label>
       <label class="field nsL">Ciljna teža<span class="inp"><input id="nsTarget" inputmode="decimal" value="${n.target ? fmt(n.target, 1) : ''}" placeholder="${fmt(Math.max(40, p.kg - 5), 0)}"><span>kg</span></span></label>
-      <label class="field nsL">Tempo<select id="nsPace" class="inp" style="height:44px;color:var(--ink)">${[[0.25, '0,25 kg na teden (počasi)'], [0.5, '0,5 kg na teden (priporočeno)'], [0.75, '0,75 kg na teden (hitreje)']].map(([v, l]) => `<option value="${v}"${(n.pace || 0.5) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field nsL">Tempo<select id="nsPace" class="inp" style="height:44px;color:var(--ink)">${[[0.25, '0,25 kg na teden'], [0.5, '0,5 kg na teden (priporočeno)'], [0.75, '0,75 kg na teden']].map(([v, l]) => `<option value="${v}"${(n.pace || 0.5) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
     </div>
-    ${minor ? '<div class="note">Kolesar je mlajši od 18 let, zato program hujšanja ne ponuja.</div>' : ''}
-    <div><div style="font-weight:600;margin-bottom:6px">Prehranske omejitve</div><div class="fdchk">${DIETS.map(([k, l]) => `<label class="row" style="gap:8px;font-size:14px"><input type="checkbox" data-diet="${k}" ${d[k] ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc)"> ${l}</label>`).join('')}</div></div>
+    ${minor ? '<div class="note">Kolesar je mlajši od 18 let, zato program hujšanja ne ponuja.</div>' : blocked ? '<div class="note" style="color:#ffb27a">Hujšanje je izklopljeno zaradi zdravstvenega stanja (glej Zdravje spodaj).</div>' : ''}
+    <div><div style="font-weight:600;margin-bottom:6px">Prehranske omejitve</div><div class="fdchk">${DIETS.map(([k, l]) => `<label class="hchk"><input type="checkbox" data-diet="${k}" ${d[k] ? 'checked' : ''}><span style="font-size:14px">${l}</span></label>`).join('')}</div></div>
     <label class="field">Česa ne maraš (ločeno z vejico)<span class="inp"><input id="nsDis" value="${esc(d.dislike || '')}" placeholder="npr. jota, gobe, skuša"></span></label>
-    <label class="row" style="gap:10px;font-size:15px"><input type="checkbox" id="nsLog" ${n.log ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--acc)"> Beleži, kaj pojem (pri vsakem obroku označiš, koliko si pojedel, in lahko dodaš drugo hrano)</label>
-    <div class="row" style="justify-content:flex-end;gap:8px">${nutReady(p) ? '<button class="btn" id="nsNo">Prekliči</button>' : ''}<button class="btn primary" id="nsSave">Shrani</button></div>
-  </section>`;
-  const upd = () => { const lose = $('nsGoal').value === 'lose'; document.querySelectorAll('.nsL').forEach((el) => { el.style.opacity = lose ? 1 : 0.4; el.querySelector('input,select').disabled = !lose; }); };
+    <label class="htog"><span><span style="font-size:15px">Beleži, kaj pojem</span><small>pri vsakem obroku označiš, koliko si pojedel, in lahko dodaš drugo hrano</small></span><input type="checkbox" id="nsLog" ${n.log ? 'checked' : ''}></label>
+    <div class="row" style="justify-content:flex-end"><button class="btn primary" id="nsSave">Shrani prehrano</button></div>`;
+  const upd = () => { const lose = $('nsGoal').value === 'lose'; el.querySelectorAll('.nsL').forEach((x) => { x.style.opacity = lose ? 1 : 0.4; x.querySelector('input,select').disabled = !lose; }); };
   $('nsGoal').addEventListener('change', upd); upd();
-  if ($('nsNo')) $('nsNo').addEventListener('click', () => { S.fSet = false; renderFood(); });
   $('nsSave').addEventListener('click', () => {
-    const sex = $('nsSex').value, cm = Math.round(num($('nsCm').value, 100, 230, NaN));
-    if (!sex || !isFinite(cm)) { toast('Izberi spol in vpiši višino v centimetrih.'); return; }
     const goal = $('nsGoal').value, target = num($('nsTarget').value, 35, 200, NaN);
     if (goal === 'lose' && (!isFinite(target) || target >= p.kg)) { toast('Ciljna teža mora biti nižja od sedanje (' + fmt(p.kg, 1) + ' kg).'); return; }
-    if (goal === 'lose' && cm && target / ((cm / 100) ** 2) < 18.5) { toast('Ta ciljna teža bi bila pod zdravo mejo (ITM 18,5). Izberi višjo.', 6000); return; }
+    if (goal === 'lose' && p.cm && target / ((p.cm / 100) ** 2) < 18.5) { toast('Ta ciljna teža bi bila pod zdravo mejo (ITM 18,5). Izberi višjo.', 6000); return; }
     const old = p.nut || {};
-    p.sex = sex; p.cm = cm; p.pal = +$('nsPal').value;
-    p.diet = { dislike: $('nsDis').value.trim() }; document.querySelectorAll('[data-diet]').forEach((el) => { if (el.checked) p.diet[el.dataset.diet] = true; });
+    p.pal = +$('nsPal').value;
+    p.diet = { dislike: $('nsDis').value.trim() }; el.querySelectorAll('[data-diet]').forEach((x) => { if (x.checked) p.diet[x.dataset.diet] = true; });
     p.nut = { goal, target: goal === 'lose' ? Math.round(target * 10) / 10 : null, pace: +$('nsPace').value, log: $('nsLog').checked, start: goal === 'lose' && (old.goal !== 'lose' || old.target !== target) ? Date.now() : old.start };
     if (goal === 'lose' && old.goal !== 'lose') { st.adj = 0; st.adjT = Date.now(); st.msg = null; saveF(p.id, st); }
-    saveProfiles(); S.fSet = false; renderFood(); toast('Nastavitve prehrane shranjene.');
+    saveProfiles(); renderFoodSetCard(); if (typeof renderHealthSet === 'function') renderHealthSet(); toast('Prehrana shranjena.');
   });
 }
+
+/* ================= ZDRAVJE: omejitve zdravnika, stanja, prilagoditev vadbe in prehrane, PIN ================= */
+// p.health = { maxHr, maxP, maxG, noHigh, beta, cond: {bp, dm, chol, gout, knee, asthma, preg}, plan: {kidney, heart, rhythm, insulin, ed} }
+const HCOND = [
+  ['bp', 'Povišan krvni tlak', 'manj soli, kislo zelje in repa največ 1× na teden · daljše ogrevanje · brez največje intenzivnosti'],
+  ['dm', 'Sladkorna bolezen tip 2 ali preddiabetes', 'brez medu in suhega sadja · ogljikovi hidrati enakomerno čez dan · prigrizek ob vožnji'],
+  ['chol', 'Povišan holesterol', 'brez svinjine, manj sira · riba 2× na teden · več vlaknin'],
+  ['gout', 'Protin', 'brez rdečega mesa in skuše · več pitja'],
+  ['knee', 'Težave s koleni ali hrbtom', 'naklon na trenažerju največ 8 % · opozorilo pri nizki kadenci v klanec'],
+  ['asthma', 'Astma', 'daljše ogrevanje · brez VO2max in sprintov'],
+  ['preg', 'Nosečnost ali dojenje', 'brez hujšanja · +300 kcal · samo lahka vadba po dogovoru z zdravnikom']
+];
+const HPLAN = [['kidney', 'Bolezen ledvic'], ['heart', 'Srčna bolezen, po infarktu'], ['rhythm', 'Motnje srčnega ritma'], ['insulin', 'Zdravljenje z inzulinom'], ['ed', 'Motnje hranjenja']];
+const hlt = (p) => { const h = (p && p.health) || {}; h.cond = h.cond || {}; h.plan = h.plan || {}; return h; };
+const needPlan = (p) => Object.values(hlt(p).plan).some(Boolean);
+const easyOnly = (p) => { const h = hlt(p); return !!(h.cond.preg || needPlan(p)); };
+const noHigh = (p) => { const h = hlt(p); return !!(h.noHigh || h.cond.bp || h.cond.asthma || easyOnly(p)); };
+const gradeCap = (p) => { const h = hlt(p); const c = [h.maxG, h.cond.knee ? 8 : null, easyOnly(p) ? 5 : null].filter((v) => v > 0); return c.length ? Math.min(...c) : null; };
+const powerCap = (p) => { const h = hlt(p); const c = [h.maxP, easyOnly(p) ? p.ftp * 0.8 : null, noHigh(p) ? p.ftp * 1.05 : null].filter((v) => v > 0); return c.length ? Math.min(...c) : null; };
+const hasHealth = (p) => { const h = hlt(p); return !!(h.maxHr || h.maxP || h.maxG || h.noHigh || h.beta || Object.values(h.cond).some(Boolean) || needPlan(p)); };
+const loseBlocked = (p) => !!(hlt(p).cond.preg || needPlan(p));
+// vadba, ki jo zdravje dovoli (za priporočila)
+const HIGH = ['b-vo5x4', 'b-3030', 'b-ramp', 'b-2x20'];
+function healthWorkout(p, id) {
+  if (!id) return id;
+  if (easyOnly(p)) return ['b-rec30', 'b-rec45', 'b-fat60', 'b-cad60'].includes(id) ? id : 'b-fat60';
+  if (noHigh(p) && HIGH.includes(id)) return id === 'b-2x20' && !hlt(p).noHigh ? id : 'b-ss3x12';
+  return id;
+}
+// največja intenzivnost vadbe v % FTP (za opozorilo v knjižnici)
+function woPeak(w) { try { return Math.max(...woExpand(w.b).segs.map((g) => Math.max(g.p0, g.p1))); } catch (e) { return 0; } }
+function woHealthNote(p, w) {
+  if (!hasHealth(p)) return '';
+  const pk = woPeak(w) / 100 * p.ftp, cap = powerCap(p);
+  if (easyOnly(p) && woPeak(w) > 80) return 'presega omejitve (samo lahka vadba)';
+  if (cap && pk > cap + 1) return 'moč se omeji na ' + Math.round(cap) + ' W';
+  return '';
+}
+
+/* ---------- med vožnjo ---------- */
+const HG = { cut: 0, over: false, lastT: 0, cadT: 0, cadMsg: 0, msg: '' };
+function hGrade(g) { // naklon, ki ga čuti trenažer
+  const p = R.p || prof(), cap = gradeCap(p); let v = g;
+  if (cap != null) v = Math.min(v, cap / 100);
+  if (HG.over && !R.wo) v = v > 0 ? v * 0.5 : v; // utrip nad mejo: polovičen naklon
+  R.gCapped = v < g - 0.0005;
+  return v;
+}
+function hErg(w) { // moč v ERG
+  const p = R.p || prof(), cap = powerCap(p); let v = w - HG.cut;
+  if (cap != null) v = Math.min(v, cap);
+  R.pCapped = v < w - 0.5;
+  return Math.max(0, v);
+}
+function hTick() {
+  const p = R.p || prof(), h = hlt(p), now = performance.now();
+  if (now - HG.lastT < 1000) return; HG.lastT = now;
+  const hr = curHr(), lim = h.maxHr;
+  if (lim && hr) {
+    if (hr >= lim - 2) { HG.over = true; if (R.wo) HG.cut = Math.min(p.ftp * 0.5, HG.cut + 5); }
+    else if (hr < lim - 5) { HG.over = false; HG.cut = Math.max(0, HG.cut - 2); }
+  } else { HG.over = false; HG.cut = Math.max(0, HG.cut - 2); }
+  // opozorilo
+  let msg = '';
+  if (lim && hr && hr >= lim - 2) msg = `<b>Utrip ${hr} se približuje meji ${lim}.</b> ` + (R.wo ? 'Moč je zmanjšana za ' + Math.round(HG.cut) + ' W, dokler utrip ne pade pod ' + (lim - 5) + '.' : 'Naklon je prepolovljen; prestavi na lažjo prestavo in zmanjšaj moč.') + ' Če se slabo počutiš, takoj ustavi.';
+  else if (HG.cut > 0 && R.wo) msg = 'Moč je še zmanjšana za ' + Math.round(HG.cut) + ' W zaradi utripa in se postopoma vrača.';
+  if (h.cond.knee && !R.wo) {
+    const c = curCad();
+    if (c && c < 75 && R.grade > 0.03) { HG.cadT += 1; if (HG.cadT > 10 && now - HG.cadMsg > 60000) { HG.cadMsg = now; toast('Kadenca ' + Math.round(c) + ' v klanec je nizka. Prestavi na lažjo prestavo (nad 80), da razbremeniš kolena.', 6000); } } else HG.cadT = 0;
+  }
+  if (msg !== HG.msg) { HG.msg = msg; for (const id of ['hAlert', 'hAlert2']) { const el = $(id); if (el) { el.innerHTML = msg ? '<span style="font-size:22px">♥</span><span>' + msg + '</span>' : ''; el.classList.toggle('hidden', !msg); } } }
+  const card = $('mH') && $('mH').closest('.met'); if (card) card.classList.toggle('hwarn', !!(lim && hr && hr >= lim - 2));
+  const cap = gradeCap(p); if ($('svNote') && cap != null && R.gCapped && !R.wo) $('svNote').textContent = 'naklon omejen na ' + fmt(cap, 0) + ' %';
+}
+function hReset() { HG.cut = 0; HG.over = false; HG.msg = ''; for (const id of ['hAlert', 'hAlert2']) { const el = $(id); if (el) { el.innerHTML = ''; el.classList.add('hidden'); } } }
+
+/* ---------- prehrana ---------- */
+function healthFoodEx(p, t) { // živila, ki jih ta dan izločimo
+  const h = hlt(p), x = [];
+  if (h.cond.gout) x.push('govedina', 'svinjina', 'skusa');
+  if (h.cond.chol) x.push('svinjina');
+  if (h.cond.dm) x.push('med', 'sslive', 'sjabolka');
+  if (h.cond.bp && new Date(t).getDay() !== 3) x.push('kzelje', 'krepa'); // kislo zelje in repa samo ob sredah
+  return x;
+}
+function healthTips(p) {
+  const h = hlt(p), t = [];
+  if (h.cond.bp) t.push('Povišan tlak: jedi soli zmerno (največ ena čajna žlička na dan skupaj), začini z zelišči, česnom in limono.');
+  if (h.cond.dm) t.push('Sladkorna: ogljikove hidrate razporedi čez vse obroke, izberi polnozrnata živila. Pred vožnjo in med dolgo vožnjo imej prigrizek; pri nenavadni utrujenosti ali tresenju ustavi.');
+  if (h.cond.chol) t.push('Holesterol: riba vsaj dvakrat na teden, več stročnic in ovsenih kosmičev, manj sira in mastnega mesa.');
+  if (h.cond.gout) t.push('Protin: pij veliko vode (tudi med vožnjo), izogibaj se rdečemu mesu, drobovini in alkoholu.');
+  if (h.cond.preg) t.push('Nosečnost ali dojenje: brez hujšanja, redni obroki. O vadbi in prehrani se dogovori s svojim ginekologom.');
+  if (needPlan(p)) t.push('Za tvoje zdravstveno stanje je potreben osebni načrt prehrane in vadbe zdravnika ali dietetika. Jedilnik je samo splošen predlog; hujšanje je izklopljeno.');
+  return t;
+}
+
+/* ---------- nastavitve zdravja ---------- */
+function renderHealthSet() {
+  const p = prof(), h = hlt(p), el = $('setHealth'); if (!el) return;
+  const minor = isMinor(p);
+  const tog = (id, on, l, s) => `<label class="htog"><span><span style="font-size:15px">${l}</span>${s ? `<small>${s}</small>` : ''}</span><input type="checkbox" id="${id}" ${on ? 'checked' : ''}></label>`;
+  const chk = (grp, k, l, s, warn) => `<label class="hchk${warn ? ' warn' : ''}"><input type="checkbox" data-hg="${grp}" data-hk="${k}" ${h[grp][k] ? 'checked' : ''}><span><span style="font-size:15px">${l}</span>${s ? `<small>${s}</small>` : ''}</span></label>`;
+  // povzetek
+  const food = [], ride = [];
+  if (h.maxHr) ride.push('utrip do ' + h.maxHr + ': opozorilo, v ERG se moč samodejno zmanjša, na poti se naklon prepolovi');
+  const gc = gradeCap(p); if (gc != null) ride.push('naklon na trenažerju do ' + fmt(gc, 0) + ' %');
+  const pc = powerCap(p); if (pc != null) ride.push('moč v ERG do ' + Math.round(pc) + ' W');
+  if (easyOnly(p)) ride.push('priporočila samo lahke vadbe (regeneracija, vzdržljivost)'); else if (noHigh(p)) ride.push('priporočila brez VO2max, sprintov in ramp testa');
+  if (h.cond.bp || h.cond.asthma) ride.push('ogrevanje vsaj 15 minut');
+  if (h.cond.knee) ride.push('opozorilo pri kadenci pod 75 v klanec');
+  if (h.beta) ride.push('utrip je zaradi zdravil nižji: obremenitev se ne računa iz utripa');
+  const ex = [...new Set(healthFoodEx(p, addDays(Date.now(), (3 - new Date().getDay() + 7) % 7)))].map((k) => FOODS[k][0]);
+  if (ex.length) food.push('izločeno: ' + ex.join(', '));
+  if (h.cond.bp) food.push('kislo zelje in repa samo ob sredah, manj soli');
+  if (h.cond.preg) food.push('+300 kcal, brez hujšanja');
+  if (needPlan(p)) food.push('hujšanje izklopljeno, potreben osebni načrt');
+  el.innerHTML = `<div class="row between" style="flex-wrap:wrap"><h2>Zdravje</h2><span class="sub" style="font-size:12px">${p.pin ? '🔒 zaščiteno s PIN-om kolesarja' : 'brez PIN-a: vidi vsak, ki odpre program'}</span></div>
+    <div class="note" style="line-height:1.5">Program ne postavlja diagnoz in ne zdravi. Upošteva omejitve, ki jih vpišeš ti ali ti jih je dal zdravnik, in se jim prilagodi na varni strani. Pri kakršnikoli bolezni se o vadbi in prehrani posvetuj z zdravnikom.</div>
+    <div class="hgrid">
+      <div style="display:flex;flex-direction:column;gap:10px"><b>Omejitve zdravnika</b>
+        <div class="fields" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <label class="field">Najvišji utrip<span class="inp"><input id="hMaxHr" inputmode="numeric" value="${h.maxHr || ''}" placeholder="—"><span>/min</span></span></label>
+          <label class="field">Najvišja moč<span class="inp"><input id="hMaxP" inputmode="numeric" value="${h.maxP || ''}" placeholder="—"><span>W</span></span></label>
+          <label class="field">Največji naklon<span class="inp"><input id="hMaxG" inputmode="decimal" value="${h.maxG || ''}" placeholder="—"><span>%</span></span></label>
+        </div>
+        ${tog('hNoHigh', h.noHigh, 'Brez visoke intenzivnosti', 'priporočila brez VO2max, sprintov, testov in vadbe na pragu; moč v ERG do 105 % FTP')}
+        ${tog('hBeta', h.beta, 'Jemljem beta blokatorje', 'utrip je znižan: obremenitev se ne računa iz utripa, cone utripa so samo okvirne')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px"><b>Stanja</b>${HCOND.filter(([k]) => !(minor && k === 'preg')).map(([k, l, s]) => chk('cond', k, l, s)).join('')}</div>
+    </div>
+    ${minor ? '' : `<div style="display:flex;flex-direction:column;gap:6px"><b>Potreben je osebni načrt zdravnika ali dietetika</b><div class="hplan">${HPLAN.map(([k, l]) => chk('plan', k, l, '', true)).join('')}</div>
+      <span style="font-size:12px;color:#ffb27a">Če je označeno kaj od tega, program izklopi hujšanje in intenzivne vadbe ter pokaže, naj načrt pripravi zdravnik. Omejitve zdravnika zgoraj še vedno veljajo.</span></div>`}
+    ${food.length || ride.length ? `<div><b>Kaj program zdaj prilagodi za ${esc(p.name)}</b><div class="hgrid" style="margin-top:8px"><div class="note" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:#3ddc84">Prehrana</b>${food.length ? food.map((x) => '<span>• ' + esc(x) + '</span>').join('') : '<span class="sub">brez sprememb</span>'}</div><div class="note" style="flex-direction:column;align-items:flex-start;gap:2px"><b style="color:var(--acc)">Vadba</b>${ride.length ? ride.map((x) => '<span>• ' + esc(x) + '</span>').join('') : '<span class="sub">brez sprememb</span>'}</div></div></div>` : ''}
+    <div style="border-top:1px solid #232a33;padding-top:12px;display:flex;flex-direction:column;gap:8px"><b>Zasebnost: PIN za kolesarja</b>
+      <span class="sub" style="font-size:13px">Ob izbiri kolesarja program vpraša za PIN, zato drugi člani družine ne vidijo njegovega zdravja, teže in voženj. To je zaščita pred radovednimi očmi v družini, ne pred vdorom: podatki so na NAS-u v domačem omrežju.</span>
+      <div class="row" style="flex-wrap:wrap;gap:8px"><span class="inp" style="width:160px"><input id="hPin" inputmode="numeric" maxlength="6" placeholder="${p.pin ? 'nov PIN' : '4–6 številk'}" type="password" autocomplete="new-password"></span><button class="btn" id="hPinSet">${p.pin ? 'Spremeni PIN' : 'Nastavi PIN'}</button>${p.pin ? '<button class="btn danger" id="hPinDel">Odstrani PIN</button>' : ''}</div></div>`;
+  const save = () => {
+    const q = hlt(p);
+    const n = (id, lo, hi) => { const v = $(id).value.trim(); return v ? num(v, lo, hi, null) : null; };
+    q.maxHr = n('hMaxHr', 80, 220); if (q.maxHr) q.maxHr = Math.round(q.maxHr);
+    q.maxP = n('hMaxP', 30, 1500); if (q.maxP) q.maxP = Math.round(q.maxP);
+    q.maxG = n('hMaxG', 0, 25);
+    q.noHigh = $('hNoHigh').checked; q.beta = $('hBeta').checked;
+    el.querySelectorAll('[data-hg]').forEach((c) => { q[c.dataset.hg][c.dataset.hk] = c.checked; });
+    p.health = q; saveProfiles(); renderHealthSet(); if (typeof renderFoodSetCard === 'function') renderFoodSetCard();
+  };
+  el.querySelectorAll('input:not(#hPin)').forEach((i) => i.addEventListener('change', save));
+  $('hPinSet').addEventListener('click', async () => {
+    const v = $('hPin').value.trim(); if (!/^\d{4,6}$/.test(v)) { toast('PIN naj ima 4 do 6 številk.'); return; }
+    p.pin = await pinHash(p.id, v); S.pinOk[p.id] = true; saveProfiles(); renderHealthSet(); renderWho(); toast('PIN je nastavljen. Ob naslednji izbiri kolesarja ga bo program vprašal.', 6000);
+  });
+  if ($('hPinDel')) $('hPinDel').addEventListener('click', () => { delete p.pin; saveProfiles(); renderHealthSet(); renderWho(); toast('PIN je odstranjen.'); });
+}
+
+/* ---------- PIN ---------- */
+S.pinOk = {};
+async function pinHash(pid, pin) {
+  const d = new TextEncoder().encode('trenazer:' + pid + ':' + pin);
+  if (window.crypto && crypto.subtle) { const h = await crypto.subtle.digest('SHA-256', d); return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join(''); }
+  let x = 5381; for (const b of d) x = ((x * 33) ^ b) >>> 0; return 'djb' + x.toString(16); // rezerva brez varnega načina
+}
+function askPin(p, then) {
+  $('pinWho').textContent = p.name; $('pinIn').value = ''; $('pinErr').textContent = '';
+  $('pinDlg').showModal(); setTimeout(() => $('pinIn').focus(), 50);
+  $('pinGo').onclick = async () => {
+    if (await pinHash(p.id, $('pinIn').value.trim()) === p.pin) { S.pinOk[p.id] = true; $('pinDlg').close(); then(); }
+    else { $('pinErr').textContent = 'PIN ni pravilen.'; $('pinIn').select(); }
+  };
+}
+$('pinIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('pinGo').click(); } });
+$('pinNo').addEventListener('click', () => $('pinDlg').close());
 
 /* ---------------- init ---------------- */
 $('appVer').textContent = APP_VERSION;
@@ -4123,7 +4323,7 @@ document.title = 'Trenažer ' + APP_VERSION;
   setTimeout(upgradeRides, 1500);
   if (!idb) toast('Shranjevanje v tem brskalniku ne deluje: poti in vožnje bodo pozabljene ob zaprtju.', 6000);
 })();
-window.__T = { energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
+window.__T = { hErg: (...x) => hErg(...x), hGrade: (...x) => hGrade(...x), HG: () => HG, energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
 }
 
 </script>
