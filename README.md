@@ -35,7 +35,8 @@ Nič ni treba nameščati. Bluetooth deluje samo v Chromu in Edgu (ne v Firefoxu
   - moč in utrip s conami (iz FTP in maks. utripa);
   - hitrost, kadenca, čas, razdalja, višina, kalorije;
   - obris poti, pogled od strani na naslednjih 200 m in višinski profil.
-- **Prehrana** za vsakega kolesarja: dnevni jedilnik s 5 obroki iz domačih, nepredelanih in sezonskih živil po Slovenskih smernicah za prehrano 2025 (Krožnik ravnovesja) in priporočilih NIJZ; količine v gramih in priprava; energija se izračuna iz osnovne porabe (spol, višina, starost, teža, dnevna aktivnost) in vadbe tistega dne (opravljene vožnje ali načrtovana vadba); hujšanje z zmernim primanjkljajem (0,25–0,75 kg na teden, manjši primanjkljaj na dneve trdih treningov, varna spodnja meja, samodejni tedenski popravek glede na vpisano težo; za mlajše od 18 let hujšanja ni); prehranske omejitve (vegetarijansko, brez svinjine, rib, laktoze, glutena, jajc, oreščkov, »ne maram«); zamenjava jedi; neobvezno beleženje pojedenega; seznam za nakup za 1, 3 ali 7 dni.
+- **Prehrana** za vsakega kolesarja: dnevni jedilnik s 5 obroki iz domačih, nepredelanih in sezonskih živil po Slovenskih smernicah za prehrano 2025 (Krožnik ravnovesja) in priporočilih NIJZ; količine v gramih in priprava; energija se izračuna iz osnovne porabe (spol, višina, starost, teža, dnevna aktivnost) in vadbe tistega dne (opravljene vožnje ali načrtovana vadba); hujšanje z zmernim primanjkljajem (0,25–0,75 kg na teden, manjši primanjkljaj na dneve trdih treningov, varna spodnja meja, samodejni tedenski popravek glede na vpisano težo; za mlajše od 18 let hujšanja ni); prehranske omejitve (vegetarijansko, brez svinjine, rib, laktoze, glutena, jajc, oreščkov, »ne maram«); zamenjava jedi; neobvezno beleženje pojedenega; seznam za nakup za 1, 3 ali 7 dni. **Družinski obroki:** pri vsakem obroku izbereš, kdo je skupaj (privzeto kosilo in večerja za vse); jed ustreza omejitvam vseh, pokaže skupne količine za kuhanje in delež vsakega (po njegovi energiji), »Pojedli smo vsi« vpiše obrok vsem, nakupovalni seznam je lahko za vso družino.
+- **Vožnja po srčnem utripu:** trenažer v ERG sam prilagaja moč, da ostaneš v izbrani coni (npr. cona 2), na poti, z videom ali v vadbah »Cona 2 po utripu« (60/90/120 min). 3 minute ogrevanja, nato popravek vsakih 10 s; meje moči in zdravstvene omejitve veljajo; brez signala utripa moč ostane. Cone iz maks. ali pražnega utripa (izbira v profilu).
 - **Zdravje** (v Nastavitvah, za vsakega kolesarja): omejitve zdravnika (najvišji utrip, moč, naklon; brez visoke intenzivnosti; beta blokatorji) in stanja (povišan tlak, sladkorna bolezen tip 2, holesterol, protin, kolena/hrbet, astma, nosečnost). Med vožnjo opozorilo ob meji utripa, v ERG samodejno zmanjšanje moči, na poti prepolovljen naklon; naklon in moč omejena; priporočila in jedilnik se prilagodijo. Pri stanjih, ki potrebujejo osebni načrt (ledvice, srce, ritem, inzulin, motnje hranjenja), se hujšanje in intenzivne vadbe izklopijo. Program ne postavlja diagnoz.
 - **PIN za kolesarja**: ob izbiri kolesarja program vpraša za PIN (zaščita v družini, ne pred vdorom).
 - **Statistika** za vsakega kolesarja, v petih zavihkih:
@@ -113,6 +114,8 @@ python3 src/build.py
 ```
 
 ## Načrt
+
+- **Aplikacija za telefon z dnevnim obvestilom** (še ni izdelana): ob nastavljeni uri (ali dan prej) pokaže jedilnik, vadbo in cilj za ta dan iz NAS-a za izbranega kolesarja; možnost označiti, kaj je pojedeno. Verjetno skupaj z Android APK (PWA/Capacitor, lokalna obvestila).
 
 **Statistika in trening**
 - [x] Uvoz zunanjih voženj s Karooja v statistiko (FIT z močjo, utripom in kadenco se šteje v formo, rekorde in oceno FTP; ista datoteka lahko postane tudi pot)

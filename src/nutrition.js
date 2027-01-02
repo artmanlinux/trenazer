@@ -73,9 +73,9 @@ function mealCands(p, type, m, t) {
 }
 const macro = (k, g) => { const f = FOODS[k]; return [f[1] * g / 100, f[2] * g / 100, f[3] * g / 100, f[4] * g / 100]; };
 function roundG(k, g) { if (k === 'jajce') return Math.max(55, Math.round(g / 55) * 55); if (FOODS[k][5] === 'ostalo' && g < 30) return Math.max(5, Math.round(g / 5) * 5); return g < 60 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 10) * 10; }
-function buildMeal(p, slot, t, target, swap) {
-  const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = allowedTags(p), dis = dislikes(p);
-  const hx = healthFoodEx(p, t), c = mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
+function buildMeal(p, slot, t, target, swap, fx) {
+  const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = fx ? fx.bad : allowedTags(p), dis = fx ? fx.dis : dislikes(p);
+  const hx = fx ? fx.hx : healthFoodEx(p, t), c = fx ? fx.c : mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
   const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + (slot === 3 ? 3 : 0);
   const pick = c[((dn * stepK + off + (swap || 0)) % c.length + c.length) % c.length];
   const ing = [];
@@ -86,14 +86,47 @@ function buildMeal(p, slot, t, target, swap) {
   for (const q of ing) { q.g = roundG(q.k, q.g * (q.veg ? fv : fo)); const mm = macro(q.k, q.g); kc += mm[0]; pr += mm[1]; cb += mm[2]; ft += mm[3]; }
   return { slot, name, time: SLOTS[slot][3], dish: pick.x[0], prep: pick.x[3], ing, kcal: kc, prot: pr, carb: cb, fat: ft, nc: c.length, idx: pick.i };
 }
-function dayPlan(p, t, st) {
-  const E = energy(p, t, st), d = st.days[dkey(t)] || {}, sw = d.sw || {};
-  const meals = SLOTS.map((_, i) => buildMeal(p, i, t, E.target, sw[i]));
+/* ---------- družinski obroki: isto jed za več oseb, vsak svoj delež ---------- */
+const FAMK = 'food.family';
+function famStore() { const s = LS.get(FAMK, null) || {}; s.sw = s.sw || {}; return s; }
+function saveFam(s) { const lim = dkey(Date.now() - 60 * DAY); for (const k of Object.keys(s.sw)) if (k < lim) delete s.sw[k]; LS.set(FAMK, s); rPut('kv/' + FAMK, s, { ls: FAMK }); }
+const famPeople = () => S.profiles.filter(nutReady);
+// privzeto: kosilo in večerja skupaj, zajtrk in malici vsak zase
+function famMembers(slot, fs) {
+  fs = fs || famStore(); const ok = famPeople().map((q) => q.id);
+  const l = (fs.slots && fs.slots[slot]) || (slot === 2 || slot === 4 ? ok : []);
+  return S.profiles.filter((q) => l.includes(q.id) && ok.includes(q.id));
+}
+function famCtx(mem, slot, t) { // jed mora ustrezati omejitvam in zdravju vseh izbranih
+  const type = SLOTS[slot][1], m = new Date(t).getMonth() + 1;
+  let bad = '', dis = [], hx = []; for (const q of mem) { bad += allowedTags(q); dis = dis.concat(dislikes(q)); hx = hx.concat(healthFoodEx(q, t)); }
+  let c = null; for (const q of mem) { const ids = new Set(mealCands(q, type, m, t).map((z) => z.i)); c = c ? c.filter((z) => ids.has(z.i)) : mealCands(q, type, m, t); }
+  c = (c || []).filter(({ x }) => Object.keys(x[2]).every((k) => !k.startsWith('@') || FGROUP[k].some((q) => inSeason(q, m) && foodOk(q, bad, dis) && !hx.includes(q))));
+  return { bad, dis, hx, c };
+}
+function famMeal(slot, t, mem, fs) {
+  const fx = famCtx(mem, slot, t), sw = (fs.sw[dkey(t)] || {})[slot] || 0;
+  if (!fx.c.length) return null;
+  const parts = mem.map((q) => { const E = energy(q, t, fstore(q.id)); return { q, m: buildMeal(q, slot, t, E.target, sw, fx) }; });
+  const tot = {}; for (const x of parts) for (const g of x.m.ing) tot[g.k] = (tot[g.k] || 0) + g.g;
+  return { parts, tot, nc: fx.c.length };
+}
+function dayPlan(p, t, st, noFam) {
+  const E = energy(p, t, st), d = st.days[dkey(t)] || {}, sw = d.sw || {}, fs = famStore();
+  const meals = SLOTS.map((_, i) => {
+    const mem = noFam ? [] : famMembers(i, fs);
+    if (mem.length > 1 && mem.some((q) => q.id === p.id)) {
+      const F = famMeal(i, t, mem, fs);
+      if (F) { const mine = F.parts.find((x) => x.q.id === p.id).m; mine.fam = F; mine.nc = F.nc; return mine; }
+      const m = buildMeal(p, i, t, E.target, sw[i]); m.famFail = true; return m;
+    }
+    return buildMeal(p, i, t, E.target, sw[i]);
+  });
   return { E, meals, d };
 }
 
 /* ---------- zaslon ---------- */
-S.fT = Date.now(); S.fShop = 3;
+S.fT = Date.now(); S.fShop = 3; S.fShopFam = true;
 function goFoodSet() { showView('settings'); setTimeout(() => { const e = $('setFood'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
 function renderFood() {
   const p = prof(), st = fstore(p.id);
@@ -135,7 +168,7 @@ function renderFood() {
   <div class="fdmeals">${P.meals.map((m) => mealCard(m, P.d, logOn)).join('')}</div>
   ${logOn ? `<section class="card"><h2>Druga hrana ta dan</h2><div id="fdX">${(P.d.x || []).map((x, i) => `<div class="note" style="justify-content:space-between"><span>${esc(x.n)}</span><span class="row" style="gap:10px"><b>${thou(x.k)} kcal</b><button class="btn" data-xdel="${i}" style="height:30px">Odstrani</button></span></div>`).join('') || '<div class="sub" style="font-size:13px">Če poješ kaj, česar ni v načrtu, to vpiši tukaj.</div>'}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px"><span class="inp" style="flex:1;min-width:200px"><input id="fxN" placeholder="npr. kos potice"></span><span class="inp" style="width:130px"><input id="fxK" inputmode="numeric" placeholder="300"><span>kcal</span></span><button class="btn" id="fxAdd">Dodaj</button></div></section>` : ''}
-  <section class="card"><div class="row between" style="flex-wrap:wrap"><h2>Seznam za nakup</h2><div class="row" style="gap:8px"><div class="seg" id="fdShopN">${[1, 3, 7].map((v) => `<button data-v="${v}" class="${S.fShop === v ? 'on' : ''}">${v === 1 ? 'Ta dan' : v + ' dni'}</button>`).join('')}</div><button class="btn" id="fdCopy">Kopiraj</button></div></div><div id="fdShop">${shopList(p, st)}</div></section>
+  <section class="card"><div class="row between" style="flex-wrap:wrap"><h2>Seznam za nakup</h2><div class="row" style="gap:8px;flex-wrap:wrap">${famPeople().length > 1 ? `<div class="seg" id="fdShopF"><button data-v="0" class="${S.fShopFam ? '' : 'on'}">Zame</button><button data-v="1" class="${S.fShopFam ? 'on' : ''}">Za družino</button></div>` : ''}<div class="seg" id="fdShopN">${[1, 3, 7].map((v) => `<button data-v="${v}" class="${S.fShop === v ? 'on' : ''}">${v === 1 ? 'Ta dan' : v + ' dni'}</button>`).join('')}</div><button class="btn" id="fdCopy">Kopiraj</button></div></div><div id="fdShop">${shopList(p, st)}</div></section>
   <div class="sub" style="font-size:12px;line-height:1.5">Jedilnik sledi Slovenskim smernicam za prehrano 2025 (Krožnik ravnovesja) in priporočilom NIJZ: 3–5 obrokov na dan, polovica krožnika zelenjava, četrtina beljakovinsko živilo, četrtina škrobno živilo, domača in sezonska živila. Energijske vrednosti so ocena iz preglednic sestave živil. To ni zdravniški nasvet: pri boleznih, nosečnosti ali večjem hujšanju se posvetuj z zdravnikom ali dietetikom.</div>`;
   // dogodki
   $('fdP').addEventListener('click', () => { S.fT = addDays(S.fT, -1); renderFood(); });
@@ -144,24 +177,47 @@ function renderFood() {
   $('fdSetB').addEventListener('click', goFoodSet);
   $('foodBody').querySelectorAll('.fdday').forEach((b) => b.addEventListener('click', () => { S.fT = +b.dataset.t; renderFood(); }));
   if ($('fdPlan')) $('fdPlan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = fday(st, t); d.plan = b.dataset.v || undefined; saveF(p.id, st); renderFood(); });
-  $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => { const d = fday(st, t); d.sw = d.sw || {}; d.sw[b.dataset.swap] = (d.sw[b.dataset.swap] || 0) + 1; saveF(p.id, st); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
+    const sl = b.dataset.swap, m = P.meals[+sl];
+    if (m.fam) { const fs = famStore(), k = dkey(t); fs.sw[k] = fs.sw[k] || {}; fs.sw[k][sl] = (fs.sw[k][sl] || 0) + 1; saveFam(fs); }
+    else { const d = fday(st, t); d.sw = d.sw || {}; d.sw[sl] = (d.sw[sl] || 0) + 1; saveF(p.id, st); }
+    renderFood(); }));
+  $('foodBody').querySelectorAll('[data-fm]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.fm, id = b.dataset.pid, fs = famStore(); fs.slots = fs.slots || {};
+    let cur = famMembers(sl, fs).map((q) => q.id); if (!cur.includes(p.id)) cur = [p.id]; const nx = cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat(id);
+    fs.slots[sl] = nx; saveFam(fs); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-fmall]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.fmall, fs = famStore(); fs.slots = fs.slots || {}; fs.slots[sl] = b.dataset.v === '1' ? famPeople().map((q) => q.id) : [p.id]; saveFam(fs); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-eatall]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.eatall, m = P.meals[sl]; if (!m.fam) return;
+    for (const x of m.fam.parts) { const s2 = x.q.id === p.id ? st : fstore(x.q.id), d2 = fday(s2, t); d2.e = d2.e || {}; d2.e[sl] = 1; saveF(x.q.id, s2); }
+    toast('Vpisano za ' + m.fam.parts.map((x) => x.q.name).join(', ') + '.'); renderFood(); }));
   $('foodBody').querySelectorAll('[data-eat]').forEach((el) => el.addEventListener('change', () => { const d = fday(st, t); d.e = d.e || {}; const v = +el.value; if (v) d.e[el.dataset.eat] = v; else delete d.e[el.dataset.eat]; saveF(p.id, st); renderFood(); }));
   $('foodBody').querySelectorAll('[data-xdel]').forEach((b) => b.addEventListener('click', () => { const d = fday(st, t); d.x.splice(+b.dataset.xdel, 1); saveF(p.id, st); renderFood(); }));
   if ($('fxAdd')) $('fxAdd').addEventListener('click', () => { const nm = $('fxN').value.trim(), k = Math.round(num($('fxK').value, 1, 5000, NaN)); if (!nm || !isFinite(k)) { toast('Vpiši, kaj si pojedel, in približno koliko kcal.'); return; } const d = fday(st, t); d.x = d.x || []; d.x.push({ n: nm, k }); saveF(p.id, st); renderFood(); });
+  if ($('fdShopF')) $('fdShopF').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.fShopFam = b.dataset.v === '1'; renderFood(); });
   $('fdShopN').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.fShop = +b.dataset.v; renderFood(); });
   $('fdCopy').addEventListener('click', async () => { const txt = [...$('fdShop').querySelectorAll('[data-line]')].map((el) => el.dataset.line).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Seznam je kopiran. Prilepi ga npr. v sporočilo ali beležko.'); } catch (e) { toast('Kopiranje ni uspelo.'); } });
 }
 const zlice = (g) => { const z = Math.max(0.5, Math.round(g / 10 * 2) / 2); return (z === 0.5 ? '½' : fmt(z, z % 1 ? 1 : 0)) + ' ' + (z <= 1 ? 'žlica' : z === 2 ? 'žlici' : z < 5 ? 'žlice' : 'žlic'); };
 function mealCard(m, d, logOn) {
   if (m.none) return `<section class="card fdmeal"><small class="sub">${m.name}</small>${empty('Za izbrane omejitve ni primerne jedi. Spremeni nastavitve prehrane.')}</section>`;
-  const e = (d.e || {})[m.slot] || 0;
-  return `<section class="card fdmeal${e ? ' eaten' : ''}">
+  const e = (d.e || {})[m.slot] || 0, ppl = famPeople(), me = prof(), F = m.fam;
+  const qty = (k, g) => k === 'jajce' ? Math.round(g / 55) + ' ' + (Math.round(g / 55) === 1 ? 'jajce' : Math.round(g / 55) === 2 ? 'jajci' : 'jajca') : k === 'olje' ? zlice(g) : g >= 1000 ? fmt(g / 1000, 2) + ' kg' : g + ' g';
+  const memIds = F ? F.parts.map((x) => x.q.id) : famMembers(m.slot).map((q) => q.id);
+  const famRow = ppl.length > 1 ? `<div class="fdfam"><span class="sub" style="font-size:12px">Jemo skupaj:</span>${ppl.map((q) => `<button class="chip${(F ? memIds.includes(q.id) : q.id === me.id) ? ' on' : ''}" data-fm="${m.slot}" data-pid="${q.id}">${esc(q.name)}</button>`).join('')}${F ? `<button class="chip" data-fmall="${m.slot}" data-v="0" title="Samo zame">Samo jaz</button>` : `<button class="chip" data-fmall="${m.slot}" data-v="1">Vsi</button>`}</div>` : '';
+  const famBox = F ? `<div class="fdfambox"><b style="font-size:14px">Za kuhanje skupaj · ${F.parts.length} ${F.parts.length === 2 ? 'osebi' : F.parts.length < 5 ? 'osebe' : 'oseb'}</b>
+      <ul class="fding">${Object.entries(F.tot).map(([k, g]) => `<li><span>${esc(FOODS[k][0])}</span><b>${qty(k, g)}</b></li>`).join('')}</ul>
+      <div class="sub" style="font-size:12px;line-height:1.5">Razdeli: ${F.parts.map((x) => `${esc(x.q.name)} ${Math.round(x.m.kcal / F.parts.reduce((u, y) => u + y.m.kcal, 0) * 100)} % (${thou(x.m.kcal)} kcal)`).join(' · ')}</div></div>` : '';
+  return `<section class="card fdmeal${e ? ' eaten' : ''}${F ? ' fam' : ''}">
     <div class="row between"><small class="sub" style="font-size:12px;letter-spacing:.03em">${m.name.toUpperCase()} · ${m.time}</small><b style="color:var(--acc)">${thou(m.kcal)} kcal</b></div>
     <div style="font:700 21px/1.15 var(--num)">${esc(m.dish)}</div>
-    <ul class="fding">${m.ing.map((q) => `<li><span>${esc(FOODS[q.k][0])}</span><b>${q.k === 'jajce' ? Math.round(q.g / 55) + ' ' + (Math.round(q.g / 55) === 1 ? 'jajce' : Math.round(q.g / 55) === 2 ? 'jajci' : 'jajca') : q.k === 'olje' ? zlice(q.g) : q.g + ' g'}</b></li>`).join('')}</ul>
+    ${famRow}${m.famFail ? '<div class="note" style="font-size:12px">Skupne jedi, ki bi ustrezala omejitvam vseh izbranih, ta dan ni. Prikazan je tvoj obrok.</div>' : ''}
+    ${F ? `<small class="sub" style="font-size:12px">Tvoj delež</small>` : ''}<ul class="fding">${m.ing.map((q) => `<li><span>${esc(FOODS[q.k][0])}</span><b>${qty(q.k, q.g)}</b></li>`).join('')}</ul>
     <div class="sub" style="font-size:12px">B ${Math.round(m.prot)} g · OH ${Math.round(m.carb)} g · M ${Math.round(m.fat)} g</div>
+    ${famBox}
     <details><summary style="cursor:pointer;font-size:13px;color:var(--mute)">Priprava</summary><div style="font-size:14px;margin-top:6px;line-height:1.45">${esc(m.prep)}</div></details>
-    <div class="row" style="gap:8px;margin-top:auto;flex-wrap:wrap">${m.nc > 1 ? `<button class="btn" data-swap="${m.slot}" style="height:36px">Zamenjaj jed</button>` : ''}${logOn ? `<select class="inp" data-eat="${m.slot}" style="height:36px;color:var(--ink);flex:1;min-width:140px" aria-label="Koliko si pojedel"><option value="0"${!e ? ' selected' : ''}>Še ne</option>${[[0.5, 'Pojedel ½'], [0.75, 'Pojedel ¾'], [1, 'Pojedel ✓'], [1.25, 'Pojedel več (1¼)'], [1.5, 'Pojedel 1½']].map(([v, l]) => `<option value="${v}"${e === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>
+    <div class="row" style="gap:8px;margin-top:auto;flex-wrap:wrap">${m.nc > 1 ? `<button class="btn" data-swap="${m.slot}" style="height:36px">${F ? 'Zamenjaj jed za vse' : 'Zamenjaj jed'}</button>` : ''}${F && logOn ? `<button class="btn" data-eatall="${m.slot}" style="height:36px">Pojedli smo vsi</button>` : ''}${logOn ? `<select class="inp" data-eat="${m.slot}" style="height:36px;color:var(--ink);flex:1;min-width:140px" aria-label="Koliko si pojedel"><option value="0"${!e ? ' selected' : ''}>Še ne</option>${[[0.5, 'Pojedel ½'], [0.75, 'Pojedel ¾'], [1, 'Pojedel ✓'], [1.25, 'Pojedel več (1¼)'], [1.5, 'Pojedel 1½']].map(([v, l]) => `<option value="${v}"${e === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>
   </section>`;
 }
 function foodTips(p, E) {
@@ -179,12 +235,12 @@ function foodTips(p, E) {
   return '<ul class="fdtips">' + tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
 }
 function shopList(p, st) {
-  const agg = {};
-  for (let i = 0; i < S.fShop; i++) { const dt = addDays(S.fT, i); for (const m of dayPlan(p, dt, st).meals) if (!m.none) for (const q of m.ing) agg[q.k] = (agg[q.k] || 0) + q.g; }
+  const agg = {}, who = S.fShopFam && famPeople().length > 1 ? famPeople() : [p];
+  for (const q of who) { const s2 = q.id === p.id ? st : fstore(q.id); for (let i = 0; i < S.fShop; i++) { const dt = addDays(S.fT, i); for (const m of dayPlan(q, dt, s2).meals) if (!m.none) for (const g of m.ing) agg[g.k] = (agg[g.k] || 0) + g.g; } }
   const by = {}; for (const [k, g] of Object.entries(agg)) { const c = FOODS[k][5]; (by[c] = by[c] || []).push([k, g]); }
   const fmtQ = (k, g) => k === 'jajce' ? Math.ceil(g / 55) + ' kos' : k === 'olje' ? zlice(Math.ceil(g / 10) * 10) : g >= 1000 ? fmt(Math.ceil(g / 100) / 10, 1) + ' kg' : Math.ceil(g / 10) * 10 + ' g';
   return `<div class="fdshop">${Object.keys(FCAT).filter((c) => by[c]).map((c) => `<div><b style="font-size:14px">${FCAT[c]}</b>${by[c].sort((a, b) => FOODS[a[0]][0].localeCompare(FOODS[b[0]][0], 'sl')).map(([k, g]) => `<label class="row" style="gap:8px;font-size:14px" data-line="${esc(FOODS[k][0] + ' – ' + fmtQ(k, g))}"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--acc)"> <span style="flex:1">${esc(FOODS[k][0])}</span><span class="sub">${fmtQ(k, g)}</span></label>`).join('')}</div>`).join('')}</div>
-    <div class="sub" style="font-size:12px">Količine so seštete za ${S.fShop === 1 ? 'izbrani dan' : S.fShop + ' dni od izbranega dne'}, surovo oz. suho. Začimbe, sol, kis in limona niso všteti.</div>`;
+    <div class="sub" style="font-size:12px">Količine so seštete za ${who.length > 1 ? 'vso družino (' + who.map((q) => esc(q.name)).join(', ') + '), ' : ''}${S.fShop === 1 ? 'izbrani dan' : S.fShop + ' dni od izbranega dne'}, surovo oz. suho. Začimbe, sol, kis in limona niso všteti.</div>`;
 }
 function renderFoodSetCard() {
   const p = prof(), st = fstore(p.id), el = $('setFood'); if (!el) return;

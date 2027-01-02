@@ -311,6 +311,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .met.hwarn{outline:2px solid #ff5b4d;background:#2a1a1a}
 #pinDlg[open]{display:flex;flex-direction:column;gap:12px;width:min(380px,92vw)}
 
+.hrmbar{display:flex;gap:12px;align-items:center;background:rgba(22,27,33,.92);border:1px solid #2c4a3a;border-radius:14px;padding:8px 16px;font-size:15px;z-index:5}
+.hrmband{position:relative;display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#4cc2ff55,#4cc2ff22 33%,transparent 33%,transparent 67%,#ff5b4d22 67%,#ff5b4d55)}
+.hrmband i{position:absolute;top:0;bottom:0;background:#3ddc84aa;border-radius:4px}.hrmband b{position:absolute;top:-4px;width:6px;height:16px;border-radius:3px;background:#fff;transform:translateX(-50%)}
+
+.fdfam{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.fdfam .chip{height:28px;padding:0 10px;font-size:13px}
+.fdfambox{background:var(--card2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.fdmeal.fam{border-color:#2c4a3a}
+
 </style>
 </head>
 <body>
@@ -351,6 +359,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
         <label class="field">Višina<span class="inp"><input id="fCm" type="number" min="100" max="230" placeholder="cm"><span>cm</span></span></label>
         <label class="field">Maks. utrip (neobvezno)<span class="inp"><input id="fHr" type="number" min="100" max="230" placeholder="iz starosti"><span>utr</span></span></label>
         <label class="field">Pražni utrip (neobvezno)<span class="inp"><input id="fLthr" type="number" min="90" max="220" placeholder="ocena"><span>utr</span></span></label>
+        <label class="field">Cone utripa iz<select id="fHzB" class="inp" style="height:44px;color:var(--ink)"><option value="max">maks. utripa</option><option value="lthr">pražnega utripa</option></select></label>
         <label class="field">Teža kolesa<span class="inp"><input id="fBike" type="number" min="3" max="40" step="0.1"><span>kg</span></span></label>
         <label class="field">Hitrost v programu<span class="inp"><input id="fSpd" type="number" min="60" max="120" step="1"><span>%</span></span></label>
       </div>
@@ -640,6 +649,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     </div>
   </header>
   <div id="hAlert" class="halert hidden" role="alert"></div>
+  <div id="hrmBar" class="hrmbar hidden"></div>
   <div class="rgrid">
     <div class="top">
       <div class="woT hidden" id="woT">
@@ -707,6 +717,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <svg id="vfProf" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="vfClip"><rect id="vfClipR" x="0" y="0" width="0" height="60"/></clipPath></defs><path id="vfPa" fill="#ffffff" opacity=".25"/><path id="vfPb" fill="#ffc93c" opacity=".9" clip-path="url(#vfClip)"/><line id="vfMk" x1="0" x2="0" y1="0" y2="60" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
   </div>
   <div id="hAlert2" class="halert hidden" role="alert" style="position:absolute;left:24px;right:24px;top:140px"></div>
+  <div id="hrmBar2" class="hrmbar hidden" style="position:absolute;left:24px;right:24px;bottom:190px"></div>
   <div id="vLoad2" class="vload hidden">Nalagam video …</div>
 </div>
 <dialog id="endDlg">
@@ -929,7 +940,7 @@ if (typeof module !== 'undefined') module.exports = { buildRoute, resamplePoints
 
 'use strict';
 {
-const APP_VERSION = '1.35 · 2. 1. 2027';
+const APP_VERSION = '1.37 · 2. 1. 2027';
 const $ = (id) => document.getElementById(id);
 const fmt = (x, d = 1) => { if (x == null || !isFinite(x)) return '–'; let t = x.toFixed(d); if (/^-0(\.0+)?$/.test(t)) t = t.slice(1); return t.replace('.', ','); };
 const thou = (x) => Math.round(x).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
@@ -1094,10 +1105,10 @@ function renderProfiles() {
   const w = prof();
   $('navAv').style.background = w.color; $('navAv').textContent = (w.name || '?')[0].toUpperCase(); $('navName').textContent = w.name;
   $('pTitle').textContent = 'Podatki: ' + w.name;
-  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
+  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fHzB').value = w.hzBase || 'max'; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
   $('fHr').placeholder = 'iz starosti: ' + hrMaxAge(w.age);
   const tot = w.kg + w.bike;
-  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (208 − 0,7 × starost)'}.`;
+  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz: ${hzBaseLab(w)}${hzLthr(w) || w.hr ? '' : ' (208 − 0,7 × starost)'}. Cona 2: ${hzRange(w, 2).join('–')} utr/min.`;
   const wk = myRides().filter((x) => x.date > Date.now() - 7 * 86400000);
   const sum = (k) => wk.reduce((a, x) => a + (x[k] || 0), 0);
   $('pMini').innerHTML = `<div><small>Ta teden</small><b>${wk.length}</b> <span class="sub">${wk.length === 1 ? 'vožnja' : wk.length === 2 ? 'vožnji' : wk.length < 5 && wk.length ? 'vožnje' : 'voženj'}</span></div><div><small>Čas</small><b>${hms(sum('time')).replace(/:\d\d$/, '')}</b> <span class="sub">h:min</span></div><div><small>Razdalja</small><b>${fmt(sum('dist') / 1000, 0)}</b> <span class="sub">km</span></div><div><small>Vzpon</small><b>${thou(sum('climbed'))}</b> <span class="sub">m</span></div>`;
@@ -1123,7 +1134,7 @@ $('whoList').addEventListener('click', (e) => {
 });
 $('navWho').addEventListener('click', () => { renderWho(); showView('who'); });
 const num = (v, lo, hi, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr']) {
+for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr', 'fHzB']) {
   $(id).addEventListener('change', () => {
     const p = prof();
     p.name = $('fName').value.trim() || p.name;
@@ -1133,6 +1144,7 @@ for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex'
     p.hr = $('fHr').value.trim() ? Math.round(num($('fHr').value, 100, 230, 180)) : null;
     p.bike = num($('fBike').value, 3, 40, p.bike);
     p.spd = Math.round(num($('fSpd').value, 60, 120, spdOf(p)));
+    p.hzBase = $('fHzB').value === 'lthr' ? 'lthr' : undefined;
     p.sex = $('fSex').value || undefined; p.cm = $('fCm').value.trim() ? Math.round(num($('fCm').value, 100, 230, 175)) : undefined; p.lthr = $('fLthr').value.trim() ? Math.round(num($('fLthr').value, 90, 220, 160)) : undefined;
     saveProfiles(); renderProfiles();
   });
@@ -1187,6 +1199,7 @@ function renderRouteSel() {
     <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
     <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)"></b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
     <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`
+    + hrmSelHtml()
     + (r.video ? `<div class="row between" style="flex-wrap:wrap;gap:8px;background:var(--card2);border-radius:12px;padding:8px 12px"><span style="font-size:14px">🎬 Zaslon med vožnjo</span>${S.set.rev ? '<span class="sub" style="font-size:13px">video se pri obratni smeri ne predvaja</span>' : `<div class="seg" id="vsSeg"><button data-v="video" class="${S.set.vscreen !== 'classic' ? 'on' : ''}">Z videom</button><button data-v="classic" class="${S.set.vscreen === 'classic' ? 'on' : ''}">Brez videa</button></div>`}</div>` : '');
   const preview = () => {
     const km = S.set.startKm, xm = km * 1000, pos = routeAt(b, xm), pt = mp.f(pos.lat, pos.lon), frac = xm / b.length;
@@ -1199,6 +1212,7 @@ function renderRouteSel() {
     $('skV').textContent = km ? fmt(km) + ' km' : 'začetku';
   };
   preview();
+  hrmSelBind();
   if ($('vsSeg')) $('vsSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.vscreen = bt.dataset.v; saveSet(); renderRouteSel(); });
   $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
   $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; preview(); });
@@ -1575,6 +1589,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
   vidStart(true); hReset();
+  R.hrm = (wo && wo.hrz) ? hrmStart(p, wo.hrz) : (!wo && S.set.hrm && S.set.hrm.on) ? hrmStart(p, S.set.hrm.z || 2) : null; hrmUi();
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -1607,7 +1622,8 @@ function tick() {
   if (R.time > 5 && performance.now() - (R.savedT || 0) > 5000) saveResume();
   if (R.wo && !R.paused) woStep(dt);
   let P = Math.max(0, curPower() || 0);
-  if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
+  if (R.hrm && !R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : R.hrm.w;
+  if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : R.hrm ? R.hrm.w : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
   if (BT.pm.connected && BT.tr.connected && fresh(BT.pm.tP) && fresh(BT.tr.tP) && !R.paused) {
     R.cmpH.push([BT.pm.power, BT.tr.power]); if (R.cmpH.length > 300) R.cmpH.shift();
     if (BT.pm.power > 30 || BT.tr.power > 30) { R.cmpPm += BT.pm.power * dt; R.cmpTr += BT.tr.power * dt; R.cmpT += dt; }
@@ -1621,10 +1637,11 @@ function tick() {
   const g2 = routeAt(R.b, Math.min(R.b.length, R.x + Math.max(5, R.v * 2))).grade;
   const gs = hGrade(g2 * S.set.strength / 100);
   R.sent = gs;
-  const ergNow = R.wo && !R.woSim && !(R.woSeg && R.woSeg.free);
+  const ergNow = (R.wo && !R.woSim && !(R.woSeg && R.woSeg.free)) || !!R.hrm;
+  hrmTick(dt);
   if (R.paused) { if (!ergNow) sendGrade(0); return; }
   hTick();
-  if (ergNow) sendErg(hErg(R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
+  if (ergNow) sendErg(hErg(R.hrm ? R.hrm.w : R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
   const rho = 1.225 * Math.exp(-here.ele / 8500);
   R.v = stepSpeed(R.v, P, here.grade, R.mass, dt, rho);
   R.k = spdOf(R.p) / 100;
@@ -1688,10 +1705,10 @@ function draw() {
   } else ce.classList.add('hidden');
   const h = curHr(), hm = hrMax(p);
   setText('mH', h ? String(h) : '–');
-  const hz = h ? zoneOf(HZ, h / hm) : -1;
+  const hz = h ? hzIdx(p, h) : -1;
   setText('hzN', h ? HZ[hz][1] : ''); if (h) $('hzN').style.color = HZ[hz][2];
   $('hzB').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i === hz));
-  setText('mHs', h ? Math.round(h / hm * 100) + ' % maks. (' + hm + ')' : BT.hr.connected ? 'Čakam na podatke …' : 'Merilec utripa ni povezan');
+  setText('mHs', h ? (hzLthr(p) ? Math.round(h / lthrOf(p) * 100) + ' % praga (' + lthrOf(p) + ')' : Math.round(h / hm * 100) + ' % maks. (' + hm + ')') : BT.hr.connected ? 'Čakam na podatke …' : 'Merilec utripa ni povezan');
   setText('mS', fmt(R.v * (R.k || 1) * 3.6));
   const c = curCad();
   setText('mC', c != null ? String(Math.round(c)) : '–');
@@ -1972,6 +1989,9 @@ const WL = [
   { id: 'b-dual75', cat: 'Hujšanje', name: 'Cona 2 + sweet spot 75 min', desc: 'Najprej dolgo enakomerno, nato dva sweet spot bloka. Veliko kalorij in hkrati napredek v moči.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(25, 68, 'Cona 2'), re_(2, 10, 88, 'Sweet spot', 5, 60, 'Lahko'), rp_(10, 60, 40, 'Ohlajanje')] },
 
   { id: 'b-end2h', cat: 'Vzdržljivost', name: 'Vzdržljivost 2 h', desc: 'Dolga osnovna vožnja v coni 2. Temelj za vse ostalo.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(100, 68, 'Cona 2'), rp_(10, 60, 40, 'Ohlajanje')] },
+  { id: 'b-hr60', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 60 min', desc: 'Trenažer sam prilagaja moč, da ostaneš v coni 2 srčnega utripa. Po 3 minutah ogrevanja program vsakih 10 s popravi moč za nekaj vatov. Gradi osnovno vzdržljivost; potreben je merilec utripa.', b: [st_(60, 65, 'Cona 2 po utripu')] },
+  { id: 'b-hr90', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 90 min', desc: 'Kot 60-minutna, a daljša. Na koncu v Statistiki vidiš aerobni razkorak: koliko je padla moč pri istem utripu.', b: [st_(90, 65, 'Cona 2 po utripu')] },
+  { id: 'b-hr120', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 2 h', desc: 'Dolga vožnja v coni 2, trenažer drži utrip. Pij in jej med vožnjo (30–60 g ogljikovih hidratov na uro).', b: [st_(120, 65, 'Cona 2 po utripu')] },
   { id: 'b-cad60', cat: 'Vzdržljivost', name: 'Cona 2 s kadenčnimi vajami', desc: 'Enakomerno v coni 2, vsakih 10 minut 2 minuti z visoko kadenco (105–115). Izboljša tehniko pedaliranja.', b: [rp_(10, 45, 65, 'Ogrevanje'), re_(4, 8, 68, 'Cona 2', 2, 68, 'Visoka kadenca', '105–115'), rp_(8, 60, 40, 'Ohlajanje')] },
 
   { id: 'b-ss3x12', cat: 'Sweet spot', name: 'Sweet spot 3 × 12', desc: '88–93 % FTP: veliko koristi za FTP ob zmerni utrujenosti.', b: [WARM, re_(3, 12, 90, 'Sweet spot', 4, 50), COOL] },
@@ -2063,7 +2083,7 @@ function renderWorkouts() {
   $('woToLib').addEventListener('click', (e) => { e.preventDefault(); S.lwsel = w.id; renderLibWorkouts(); setLibTab('workouts'); showView('library'); });
   $('woGo').addEventListener('click', () => {
     const r = S.woRoute ? routeById(S.set.routeId) : null;
-    const wo = Object.assign({ id: w.id, name: w.name, test: w.test }, woExpand(w.b));
+    const wo = Object.assign({ id: w.id, name: w.name, test: w.test, hrz: w.hrz }, woExpand(w.b));
     if (r) startRide(r, getBuilt(r), wo); else startRide(FLAT.r, FLAT.b, wo);
   });
 }
@@ -2386,7 +2406,7 @@ function analyze(rec, p, time, dist, climbed, kj) {
   const np = npOf(P), ftp = p.ftp, hm = hrMax(p), ifac = np / ftp;
   const pz = new Array(PZ.length).fill(0), hz = new Array(HZ.length).fill(0);
   for (const x of P) pz[zoneOf(PZ, x / ftp)]++;
-  for (const x of hrs) hz[zoneOf(HZ, x / hm)]++;
+  for (const x of hrs) hz[hzIdx(p, x)]++;
   const best = {}; for (const [w] of DUR) { const v = bestAvg(P, w); if (v != null) best[w] = Math.round(v); }
   const out = {
     time, dist, climbed, kj,
@@ -3976,9 +3996,9 @@ function mealCands(p, type, m, t) {
 }
 const macro = (k, g) => { const f = FOODS[k]; return [f[1] * g / 100, f[2] * g / 100, f[3] * g / 100, f[4] * g / 100]; };
 function roundG(k, g) { if (k === 'jajce') return Math.max(55, Math.round(g / 55) * 55); if (FOODS[k][5] === 'ostalo' && g < 30) return Math.max(5, Math.round(g / 5) * 5); return g < 60 ? Math.max(5, Math.round(g / 5) * 5) : Math.round(g / 10) * 10; }
-function buildMeal(p, slot, t, target, swap) {
-  const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = allowedTags(p), dis = dislikes(p);
-  const hx = healthFoodEx(p, t), c = mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
+function buildMeal(p, slot, t, target, swap, fx) {
+  const [name, type, share] = SLOTS[slot], m = new Date(t).getMonth() + 1, dn = dayNum(t), bad = fx ? fx.bad : allowedTags(p), dis = fx ? fx.dis : dislikes(p);
+  const hx = fx ? fx.hx : healthFoodEx(p, t), c = fx ? fx.c : mealCands(p, type, m, t); if (!c.length) return { slot, name, none: true };
   const stepK = [5, 3, 7, 3][type], off = [0, 1, 0, 4][type] + (slot === 3 ? 3 : 0);
   const pick = c[((dn * stepK + off + (swap || 0)) % c.length + c.length) % c.length];
   const ing = [];
@@ -3989,14 +4009,47 @@ function buildMeal(p, slot, t, target, swap) {
   for (const q of ing) { q.g = roundG(q.k, q.g * (q.veg ? fv : fo)); const mm = macro(q.k, q.g); kc += mm[0]; pr += mm[1]; cb += mm[2]; ft += mm[3]; }
   return { slot, name, time: SLOTS[slot][3], dish: pick.x[0], prep: pick.x[3], ing, kcal: kc, prot: pr, carb: cb, fat: ft, nc: c.length, idx: pick.i };
 }
-function dayPlan(p, t, st) {
-  const E = energy(p, t, st), d = st.days[dkey(t)] || {}, sw = d.sw || {};
-  const meals = SLOTS.map((_, i) => buildMeal(p, i, t, E.target, sw[i]));
+/* ---------- družinski obroki: isto jed za več oseb, vsak svoj delež ---------- */
+const FAMK = 'food.family';
+function famStore() { const s = LS.get(FAMK, null) || {}; s.sw = s.sw || {}; return s; }
+function saveFam(s) { const lim = dkey(Date.now() - 60 * DAY); for (const k of Object.keys(s.sw)) if (k < lim) delete s.sw[k]; LS.set(FAMK, s); rPut('kv/' + FAMK, s, { ls: FAMK }); }
+const famPeople = () => S.profiles.filter(nutReady);
+// privzeto: kosilo in večerja skupaj, zajtrk in malici vsak zase
+function famMembers(slot, fs) {
+  fs = fs || famStore(); const ok = famPeople().map((q) => q.id);
+  const l = (fs.slots && fs.slots[slot]) || (slot === 2 || slot === 4 ? ok : []);
+  return S.profiles.filter((q) => l.includes(q.id) && ok.includes(q.id));
+}
+function famCtx(mem, slot, t) { // jed mora ustrezati omejitvam in zdravju vseh izbranih
+  const type = SLOTS[slot][1], m = new Date(t).getMonth() + 1;
+  let bad = '', dis = [], hx = []; for (const q of mem) { bad += allowedTags(q); dis = dis.concat(dislikes(q)); hx = hx.concat(healthFoodEx(q, t)); }
+  let c = null; for (const q of mem) { const ids = new Set(mealCands(q, type, m, t).map((z) => z.i)); c = c ? c.filter((z) => ids.has(z.i)) : mealCands(q, type, m, t); }
+  c = (c || []).filter(({ x }) => Object.keys(x[2]).every((k) => !k.startsWith('@') || FGROUP[k].some((q) => inSeason(q, m) && foodOk(q, bad, dis) && !hx.includes(q))));
+  return { bad, dis, hx, c };
+}
+function famMeal(slot, t, mem, fs) {
+  const fx = famCtx(mem, slot, t), sw = (fs.sw[dkey(t)] || {})[slot] || 0;
+  if (!fx.c.length) return null;
+  const parts = mem.map((q) => { const E = energy(q, t, fstore(q.id)); return { q, m: buildMeal(q, slot, t, E.target, sw, fx) }; });
+  const tot = {}; for (const x of parts) for (const g of x.m.ing) tot[g.k] = (tot[g.k] || 0) + g.g;
+  return { parts, tot, nc: fx.c.length };
+}
+function dayPlan(p, t, st, noFam) {
+  const E = energy(p, t, st), d = st.days[dkey(t)] || {}, sw = d.sw || {}, fs = famStore();
+  const meals = SLOTS.map((_, i) => {
+    const mem = noFam ? [] : famMembers(i, fs);
+    if (mem.length > 1 && mem.some((q) => q.id === p.id)) {
+      const F = famMeal(i, t, mem, fs);
+      if (F) { const mine = F.parts.find((x) => x.q.id === p.id).m; mine.fam = F; mine.nc = F.nc; return mine; }
+      const m = buildMeal(p, i, t, E.target, sw[i]); m.famFail = true; return m;
+    }
+    return buildMeal(p, i, t, E.target, sw[i]);
+  });
   return { E, meals, d };
 }
 
 /* ---------- zaslon ---------- */
-S.fT = Date.now(); S.fShop = 3;
+S.fT = Date.now(); S.fShop = 3; S.fShopFam = true;
 function goFoodSet() { showView('settings'); setTimeout(() => { const e = $('setFood'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50); }
 function renderFood() {
   const p = prof(), st = fstore(p.id);
@@ -4038,7 +4091,7 @@ function renderFood() {
   <div class="fdmeals">${P.meals.map((m) => mealCard(m, P.d, logOn)).join('')}</div>
   ${logOn ? `<section class="card"><h2>Druga hrana ta dan</h2><div id="fdX">${(P.d.x || []).map((x, i) => `<div class="note" style="justify-content:space-between"><span>${esc(x.n)}</span><span class="row" style="gap:10px"><b>${thou(x.k)} kcal</b><button class="btn" data-xdel="${i}" style="height:30px">Odstrani</button></span></div>`).join('') || '<div class="sub" style="font-size:13px">Če poješ kaj, česar ni v načrtu, to vpiši tukaj.</div>'}</div>
     <div class="row" style="flex-wrap:wrap;gap:8px"><span class="inp" style="flex:1;min-width:200px"><input id="fxN" placeholder="npr. kos potice"></span><span class="inp" style="width:130px"><input id="fxK" inputmode="numeric" placeholder="300"><span>kcal</span></span><button class="btn" id="fxAdd">Dodaj</button></div></section>` : ''}
-  <section class="card"><div class="row between" style="flex-wrap:wrap"><h2>Seznam za nakup</h2><div class="row" style="gap:8px"><div class="seg" id="fdShopN">${[1, 3, 7].map((v) => `<button data-v="${v}" class="${S.fShop === v ? 'on' : ''}">${v === 1 ? 'Ta dan' : v + ' dni'}</button>`).join('')}</div><button class="btn" id="fdCopy">Kopiraj</button></div></div><div id="fdShop">${shopList(p, st)}</div></section>
+  <section class="card"><div class="row between" style="flex-wrap:wrap"><h2>Seznam za nakup</h2><div class="row" style="gap:8px;flex-wrap:wrap">${famPeople().length > 1 ? `<div class="seg" id="fdShopF"><button data-v="0" class="${S.fShopFam ? '' : 'on'}">Zame</button><button data-v="1" class="${S.fShopFam ? 'on' : ''}">Za družino</button></div>` : ''}<div class="seg" id="fdShopN">${[1, 3, 7].map((v) => `<button data-v="${v}" class="${S.fShop === v ? 'on' : ''}">${v === 1 ? 'Ta dan' : v + ' dni'}</button>`).join('')}</div><button class="btn" id="fdCopy">Kopiraj</button></div></div><div id="fdShop">${shopList(p, st)}</div></section>
   <div class="sub" style="font-size:12px;line-height:1.5">Jedilnik sledi Slovenskim smernicam za prehrano 2025 (Krožnik ravnovesja) in priporočilom NIJZ: 3–5 obrokov na dan, polovica krožnika zelenjava, četrtina beljakovinsko živilo, četrtina škrobno živilo, domača in sezonska živila. Energijske vrednosti so ocena iz preglednic sestave živil. To ni zdravniški nasvet: pri boleznih, nosečnosti ali večjem hujšanju se posvetuj z zdravnikom ali dietetikom.</div>`;
   // dogodki
   $('fdP').addEventListener('click', () => { S.fT = addDays(S.fT, -1); renderFood(); });
@@ -4047,24 +4100,47 @@ function renderFood() {
   $('fdSetB').addEventListener('click', goFoodSet);
   $('foodBody').querySelectorAll('.fdday').forEach((b) => b.addEventListener('click', () => { S.fT = +b.dataset.t; renderFood(); }));
   if ($('fdPlan')) $('fdPlan').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const d = fday(st, t); d.plan = b.dataset.v || undefined; saveF(p.id, st); renderFood(); });
-  $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => { const d = fday(st, t); d.sw = d.sw || {}; d.sw[b.dataset.swap] = (d.sw[b.dataset.swap] || 0) + 1; saveF(p.id, st); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-swap]').forEach((b) => b.addEventListener('click', () => {
+    const sl = b.dataset.swap, m = P.meals[+sl];
+    if (m.fam) { const fs = famStore(), k = dkey(t); fs.sw[k] = fs.sw[k] || {}; fs.sw[k][sl] = (fs.sw[k][sl] || 0) + 1; saveFam(fs); }
+    else { const d = fday(st, t); d.sw = d.sw || {}; d.sw[sl] = (d.sw[sl] || 0) + 1; saveF(p.id, st); }
+    renderFood(); }));
+  $('foodBody').querySelectorAll('[data-fm]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.fm, id = b.dataset.pid, fs = famStore(); fs.slots = fs.slots || {};
+    let cur = famMembers(sl, fs).map((q) => q.id); if (!cur.includes(p.id)) cur = [p.id]; const nx = cur.includes(id) ? cur.filter((x) => x !== id) : cur.concat(id);
+    fs.slots[sl] = nx; saveFam(fs); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-fmall]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.fmall, fs = famStore(); fs.slots = fs.slots || {}; fs.slots[sl] = b.dataset.v === '1' ? famPeople().map((q) => q.id) : [p.id]; saveFam(fs); renderFood(); }));
+  $('foodBody').querySelectorAll('[data-eatall]').forEach((b) => b.addEventListener('click', () => {
+    const sl = +b.dataset.eatall, m = P.meals[sl]; if (!m.fam) return;
+    for (const x of m.fam.parts) { const s2 = x.q.id === p.id ? st : fstore(x.q.id), d2 = fday(s2, t); d2.e = d2.e || {}; d2.e[sl] = 1; saveF(x.q.id, s2); }
+    toast('Vpisano za ' + m.fam.parts.map((x) => x.q.name).join(', ') + '.'); renderFood(); }));
   $('foodBody').querySelectorAll('[data-eat]').forEach((el) => el.addEventListener('change', () => { const d = fday(st, t); d.e = d.e || {}; const v = +el.value; if (v) d.e[el.dataset.eat] = v; else delete d.e[el.dataset.eat]; saveF(p.id, st); renderFood(); }));
   $('foodBody').querySelectorAll('[data-xdel]').forEach((b) => b.addEventListener('click', () => { const d = fday(st, t); d.x.splice(+b.dataset.xdel, 1); saveF(p.id, st); renderFood(); }));
   if ($('fxAdd')) $('fxAdd').addEventListener('click', () => { const nm = $('fxN').value.trim(), k = Math.round(num($('fxK').value, 1, 5000, NaN)); if (!nm || !isFinite(k)) { toast('Vpiši, kaj si pojedel, in približno koliko kcal.'); return; } const d = fday(st, t); d.x = d.x || []; d.x.push({ n: nm, k }); saveF(p.id, st); renderFood(); });
+  if ($('fdShopF')) $('fdShopF').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.fShopFam = b.dataset.v === '1'; renderFood(); });
   $('fdShopN').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.fShop = +b.dataset.v; renderFood(); });
   $('fdCopy').addEventListener('click', async () => { const txt = [...$('fdShop').querySelectorAll('[data-line]')].map((el) => el.dataset.line).join('\n'); try { await navigator.clipboard.writeText(txt); toast('Seznam je kopiran. Prilepi ga npr. v sporočilo ali beležko.'); } catch (e) { toast('Kopiranje ni uspelo.'); } });
 }
 const zlice = (g) => { const z = Math.max(0.5, Math.round(g / 10 * 2) / 2); return (z === 0.5 ? '½' : fmt(z, z % 1 ? 1 : 0)) + ' ' + (z <= 1 ? 'žlica' : z === 2 ? 'žlici' : z < 5 ? 'žlice' : 'žlic'); };
 function mealCard(m, d, logOn) {
   if (m.none) return `<section class="card fdmeal"><small class="sub">${m.name}</small>${empty('Za izbrane omejitve ni primerne jedi. Spremeni nastavitve prehrane.')}</section>`;
-  const e = (d.e || {})[m.slot] || 0;
-  return `<section class="card fdmeal${e ? ' eaten' : ''}">
+  const e = (d.e || {})[m.slot] || 0, ppl = famPeople(), me = prof(), F = m.fam;
+  const qty = (k, g) => k === 'jajce' ? Math.round(g / 55) + ' ' + (Math.round(g / 55) === 1 ? 'jajce' : Math.round(g / 55) === 2 ? 'jajci' : 'jajca') : k === 'olje' ? zlice(g) : g >= 1000 ? fmt(g / 1000, 2) + ' kg' : g + ' g';
+  const memIds = F ? F.parts.map((x) => x.q.id) : famMembers(m.slot).map((q) => q.id);
+  const famRow = ppl.length > 1 ? `<div class="fdfam"><span class="sub" style="font-size:12px">Jemo skupaj:</span>${ppl.map((q) => `<button class="chip${(F ? memIds.includes(q.id) : q.id === me.id) ? ' on' : ''}" data-fm="${m.slot}" data-pid="${q.id}">${esc(q.name)}</button>`).join('')}${F ? `<button class="chip" data-fmall="${m.slot}" data-v="0" title="Samo zame">Samo jaz</button>` : `<button class="chip" data-fmall="${m.slot}" data-v="1">Vsi</button>`}</div>` : '';
+  const famBox = F ? `<div class="fdfambox"><b style="font-size:14px">Za kuhanje skupaj · ${F.parts.length} ${F.parts.length === 2 ? 'osebi' : F.parts.length < 5 ? 'osebe' : 'oseb'}</b>
+      <ul class="fding">${Object.entries(F.tot).map(([k, g]) => `<li><span>${esc(FOODS[k][0])}</span><b>${qty(k, g)}</b></li>`).join('')}</ul>
+      <div class="sub" style="font-size:12px;line-height:1.5">Razdeli: ${F.parts.map((x) => `${esc(x.q.name)} ${Math.round(x.m.kcal / F.parts.reduce((u, y) => u + y.m.kcal, 0) * 100)} % (${thou(x.m.kcal)} kcal)`).join(' · ')}</div></div>` : '';
+  return `<section class="card fdmeal${e ? ' eaten' : ''}${F ? ' fam' : ''}">
     <div class="row between"><small class="sub" style="font-size:12px;letter-spacing:.03em">${m.name.toUpperCase()} · ${m.time}</small><b style="color:var(--acc)">${thou(m.kcal)} kcal</b></div>
     <div style="font:700 21px/1.15 var(--num)">${esc(m.dish)}</div>
-    <ul class="fding">${m.ing.map((q) => `<li><span>${esc(FOODS[q.k][0])}</span><b>${q.k === 'jajce' ? Math.round(q.g / 55) + ' ' + (Math.round(q.g / 55) === 1 ? 'jajce' : Math.round(q.g / 55) === 2 ? 'jajci' : 'jajca') : q.k === 'olje' ? zlice(q.g) : q.g + ' g'}</b></li>`).join('')}</ul>
+    ${famRow}${m.famFail ? '<div class="note" style="font-size:12px">Skupne jedi, ki bi ustrezala omejitvam vseh izbranih, ta dan ni. Prikazan je tvoj obrok.</div>' : ''}
+    ${F ? `<small class="sub" style="font-size:12px">Tvoj delež</small>` : ''}<ul class="fding">${m.ing.map((q) => `<li><span>${esc(FOODS[q.k][0])}</span><b>${qty(q.k, q.g)}</b></li>`).join('')}</ul>
     <div class="sub" style="font-size:12px">B ${Math.round(m.prot)} g · OH ${Math.round(m.carb)} g · M ${Math.round(m.fat)} g</div>
+    ${famBox}
     <details><summary style="cursor:pointer;font-size:13px;color:var(--mute)">Priprava</summary><div style="font-size:14px;margin-top:6px;line-height:1.45">${esc(m.prep)}</div></details>
-    <div class="row" style="gap:8px;margin-top:auto;flex-wrap:wrap">${m.nc > 1 ? `<button class="btn" data-swap="${m.slot}" style="height:36px">Zamenjaj jed</button>` : ''}${logOn ? `<select class="inp" data-eat="${m.slot}" style="height:36px;color:var(--ink);flex:1;min-width:140px" aria-label="Koliko si pojedel"><option value="0"${!e ? ' selected' : ''}>Še ne</option>${[[0.5, 'Pojedel ½'], [0.75, 'Pojedel ¾'], [1, 'Pojedel ✓'], [1.25, 'Pojedel več (1¼)'], [1.5, 'Pojedel 1½']].map(([v, l]) => `<option value="${v}"${e === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>
+    <div class="row" style="gap:8px;margin-top:auto;flex-wrap:wrap">${m.nc > 1 ? `<button class="btn" data-swap="${m.slot}" style="height:36px">${F ? 'Zamenjaj jed za vse' : 'Zamenjaj jed'}</button>` : ''}${F && logOn ? `<button class="btn" data-eatall="${m.slot}" style="height:36px">Pojedli smo vsi</button>` : ''}${logOn ? `<select class="inp" data-eat="${m.slot}" style="height:36px;color:var(--ink);flex:1;min-width:140px" aria-label="Koliko si pojedel"><option value="0"${!e ? ' selected' : ''}>Še ne</option>${[[0.5, 'Pojedel ½'], [0.75, 'Pojedel ¾'], [1, 'Pojedel ✓'], [1.25, 'Pojedel več (1¼)'], [1.5, 'Pojedel 1½']].map(([v, l]) => `<option value="${v}"${e === v ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}</div>
   </section>`;
 }
 function foodTips(p, E) {
@@ -4082,12 +4158,12 @@ function foodTips(p, E) {
   return '<ul class="fdtips">' + tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
 }
 function shopList(p, st) {
-  const agg = {};
-  for (let i = 0; i < S.fShop; i++) { const dt = addDays(S.fT, i); for (const m of dayPlan(p, dt, st).meals) if (!m.none) for (const q of m.ing) agg[q.k] = (agg[q.k] || 0) + q.g; }
+  const agg = {}, who = S.fShopFam && famPeople().length > 1 ? famPeople() : [p];
+  for (const q of who) { const s2 = q.id === p.id ? st : fstore(q.id); for (let i = 0; i < S.fShop; i++) { const dt = addDays(S.fT, i); for (const m of dayPlan(q, dt, s2).meals) if (!m.none) for (const g of m.ing) agg[g.k] = (agg[g.k] || 0) + g.g; } }
   const by = {}; for (const [k, g] of Object.entries(agg)) { const c = FOODS[k][5]; (by[c] = by[c] || []).push([k, g]); }
   const fmtQ = (k, g) => k === 'jajce' ? Math.ceil(g / 55) + ' kos' : k === 'olje' ? zlice(Math.ceil(g / 10) * 10) : g >= 1000 ? fmt(Math.ceil(g / 100) / 10, 1) + ' kg' : Math.ceil(g / 10) * 10 + ' g';
   return `<div class="fdshop">${Object.keys(FCAT).filter((c) => by[c]).map((c) => `<div><b style="font-size:14px">${FCAT[c]}</b>${by[c].sort((a, b) => FOODS[a[0]][0].localeCompare(FOODS[b[0]][0], 'sl')).map(([k, g]) => `<label class="row" style="gap:8px;font-size:14px" data-line="${esc(FOODS[k][0] + ' – ' + fmtQ(k, g))}"><input type="checkbox" style="width:18px;height:18px;accent-color:var(--acc)"> <span style="flex:1">${esc(FOODS[k][0])}</span><span class="sub">${fmtQ(k, g)}</span></label>`).join('')}</div>`).join('')}</div>
-    <div class="sub" style="font-size:12px">Količine so seštete za ${S.fShop === 1 ? 'izbrani dan' : S.fShop + ' dni od izbranega dne'}, surovo oz. suho. Začimbe, sol, kis in limona niso všteti.</div>`;
+    <div class="sub" style="font-size:12px">Količine so seštete za ${who.length > 1 ? 'vso družino (' + who.map((q) => esc(q.name)).join(', ') + '), ' : ''}${S.fShop === 1 ? 'izbrani dan' : S.fShop + ' dni od izbranega dne'}, surovo oz. suho. Začimbe, sol, kis in limona niso všteti.</div>`;
 }
 function renderFoodSetCard() {
   const p = prof(), st = fstore(p.id), el = $('setFood'); if (!el) return;
@@ -4290,6 +4366,70 @@ function askPin(p, then) {
 $('pinIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('pinGo').click(); } });
 $('pinNo').addEventListener('click', () => $('pinDlg').close());
 
+/* ================= CONE UTRIPA (iz maks. ali pražnega utripa) in VOŽNJA PO SRČNEM UTRIPU ================= */
+const lthrOf = (p) => p.lthr || Math.round(0.89 * hrMax(p));
+const hzLthr = (p) => p.hzBase === 'lthr';
+// meje con v utripih: Z1 | Z2 | Z3 | Z4 | Z5
+function hzTh(p) {
+  if (hzLthr(p)) { const l = lthrOf(p); return [0.81, 0.89, 0.94, 1.0].map((f) => Math.round(f * l)); } // po Frielu, iz pražnega utripa
+  const m = hrMax(p); return [0.6, 0.7, 0.8, 0.9].map((f) => Math.round(f * m));
+}
+function hzIdx(p, h) { const th = hzTh(p); let z = 0; while (z < 4 && h >= th[z]) z++; return z; }
+function hzRange(p, z) { // z = 1..5
+  const th = hzTh(p), lo = z === 1 ? Math.round((hzLthr(p) ? 0.7 * lthrOf(p) : 0.5 * hrMax(p))) : th[z - 2], hi = z === 5 ? hrMax(p) : th[z - 1] - 1;
+  return [lo, hi];
+}
+const hzBaseLab = (p) => hzLthr(p) ? 'pražni utrip ' + lthrOf(p) + (p.lthr ? '' : ' (ocena)') : 'maks. utrip ' + hrMax(p);
+
+/* ---------- vožnja po srčnem utripu ---------- */
+const HRM_INIT = [0, 0.5, 0.65, 0.8, 0.92]; // začetna moč v deležu FTP po coni
+const HRM_MAX = [0, 0.62, 0.85, 0.97, 1.05];
+function hrmStart(p, z) {
+  if (hlt(p).beta) { toast('Vožnja po utripu ni na voljo, ker jemlješ beta blokatorje (utrip je umetno znižan). Vozi po moči.', 8000); return null; }
+  let [lo, hi] = hzRange(p, z); const mx = hlt(p).maxHr; if (mx) hi = Math.min(hi, mx - 3);
+  if (lo >= hi) lo = hi - 5;
+  return { z, lo, hi, w: Math.round(p.ftp * 0.5), wTarget: Math.round(p.ftp * HRM_INIT[z]), t: 0, lastAdj: 0, noHr: 0, trend: 0 };
+}
+function hrmTick(dt) {
+  const M = R.hrm; if (!M || R.paused) return;
+  const p = R.p, ftp = p.ftp; M.t += dt;
+  const lo = ftp * 0.4, hi = Math.min(ftp * HRM_MAX[M.z], powerCap(p) || 1e9);
+  // ogrevanje: prve 3 minute moč postopoma naraste do začetne vrednosti, brez popravkov po utripu
+  if (M.t < 180) { M.w = Math.round(ftp * 0.5 + (M.wTarget - ftp * 0.5) * (M.t / 180)); M.trend = 0; hrmUi(); return; }
+  if (M.t - M.lastAdj < 10) { hrmUi(); return; }
+  M.lastAdj = M.t;
+  const hr = curHr();
+  if (!hr) { M.noHr += 10; hrmUi(); return; } // brez signala: moč ostane
+  M.noHr = 0;
+  const mid = (M.lo + M.hi) / 2; let d = 0;
+  if (hr > M.hi) d = -Math.min(15, 4 + (hr - M.hi) * 1.5);
+  else if (hr < M.lo) d = Math.min(8, 3 + (M.lo - hr) * 0.5);
+  else if (hr > mid + 2) d = -2; else if (hr < mid - 2) d = 2;
+  M.w = Math.round(clamp(M.w + d, lo, hi)); M.trend = Math.sign(d);
+  hrmUi();
+}
+function hrmUi() {
+  const M = R.hrm; for (const id of ['hrmBar', 'hrmBar2']) { const el = $(id); if (el) el.classList.toggle('hidden', !M); }
+  if (!M) return;
+  const hr = curHr(), span = (M.hi - M.lo) || 1, pos = hr ? clamp((hr - (M.lo - span)) / (span * 3) * 100, 0, 100) : null;
+  const st = M.t < 180 ? 'ogrevanje, ' + mmss(180 - M.t) : M.noHr > 0 ? '<span style="color:#ffb27a">ni signala utripa, moč ostaja</span>' : hr > M.hi ? '<span style="color:#ff8a8d">nad cono, moč se zmanjšuje</span>' : hr < M.lo ? '<span style="color:#4cc2ff">pod cono, moč se povečuje</span>' : '<span style="color:#3ddc84">v coni</span>';
+  const html = `<span style="font-size:20px">♥</span><span style="flex:1;display:flex;flex-direction:column;gap:4px"><span><b>Vožnja po utripu · cona ${M.z}</b> ${M.lo}–${M.hi} · utrip <b>${hr || '–'}</b> · moč <b>${M.w} W</b> ${M.trend > 0 ? '▲' : M.trend < 0 ? '▼' : ''} · ${st}</span>
+    <span class="hrmband"><i style="left:33.3%;width:33.4%"></i>${pos != null ? `<b style="left:${pos.toFixed(1)}%"></b>` : ''}</span></span>`;
+  for (const id of ['hrmBar', 'hrmBar2']) { const el = $(id); if (el && el.innerHTML !== html) el.innerHTML = html; }
+}
+// izbira na zaslonu Vadba (pot)
+function hrmSelHtml() {
+  const p = prof(), on = !!(S.set.hrm && S.set.hrm.on), z = (S.set.hrm && S.set.hrm.z) || 2;
+  return `<div style="background:var(--card2);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;gap:8px">
+    <div class="row between" style="flex-wrap:wrap;gap:8px"><span style="font-size:14px">Trenažer vodi</span><div class="seg" id="hrmSeg"><button data-v="0" class="${on ? '' : 'on'}">Po naklonu poti</button><button data-v="1" class="${on ? 'on' : ''}">Po srčnem utripu</button></div></div>
+    ${on ? `<div class="row" style="flex-wrap:wrap;gap:6px">${[1, 2, 3, 4].map((k) => { const [a, b] = hzRange(p, k); return `<button class="chip${k === z ? ' on' : ''}" data-hz="${k}">Cona ${k} · ${a}–${b}</button>`; }).join('')}</div>
+      <span class="sub" style="font-size:12px">Trenažer v ERG drži moč, ki te obdrži v izbrani coni (${hzBaseLab(p)}). Prve 3 minute so ogrevanje. Potreben je merilec utripa, najbolje prsni pas.</span>` : ''}</div>`;
+}
+function hrmSelBind() {
+  if ($('hrmSeg')) $('hrmSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.set.hrm = Object.assign({ z: 2 }, S.set.hrm, { on: b.dataset.v === '1' }); saveSet(); renderRouteSel(); });
+  document.querySelectorAll('[data-hz]').forEach((b) => b.addEventListener('click', () => { S.set.hrm = Object.assign({}, S.set.hrm, { z: +b.dataset.hz }); saveSet(); renderRouteSel(); }));
+}
+
 /* ---------------- init ---------------- */
 $('appVer').textContent = APP_VERSION;
 { const prev = LS.get('version', null); if (prev && prev !== APP_VERSION) setTimeout(() => toast('Program je posodobljen: ' + prev + ' → ' + APP_VERSION + '. Podatki so ostali.', 8000), 600); LS.set('version', APP_VERSION); }
@@ -4312,6 +4452,7 @@ document.title = 'Trenažer ' + APP_VERSION;
       LS.set('migrated.workouts', true);
       for (const p of S.profiles) { const bd = await rGet('kv/' + BK(p.id)); if (bd) LS.set(BK(p.id), bd); }
       for (const p of S.profiles) { const fd = await rGet('kv/food.' + p.id); if (fd) LS.set('food.' + p.id, fd); }
+      { const ff = await rGet('kv/food.family'); if (ff) LS.set('food.family', ff); }
       for (const p of S.profiles) { const d = await rGet('kv/' + RK(p.id)); if (d) LS.set(RK(p.id), d); else { try { localStorage.removeItem('trz.' + RK(p.id)); } catch (e) { } } }
     } catch (e) { remoteFail(e); }
   }

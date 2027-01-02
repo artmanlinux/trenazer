@@ -35,6 +35,7 @@
         <label class="field">Višina<span class="inp"><input id="fCm" type="number" min="100" max="230" placeholder="cm"><span>cm</span></span></label>
         <label class="field">Maks. utrip (neobvezno)<span class="inp"><input id="fHr" type="number" min="100" max="230" placeholder="iz starosti"><span>utr</span></span></label>
         <label class="field">Pražni utrip (neobvezno)<span class="inp"><input id="fLthr" type="number" min="90" max="220" placeholder="ocena"><span>utr</span></span></label>
+        <label class="field">Cone utripa iz<select id="fHzB" class="inp" style="height:44px;color:var(--ink)"><option value="max">maks. utripa</option><option value="lthr">pražnega utripa</option></select></label>
         <label class="field">Teža kolesa<span class="inp"><input id="fBike" type="number" min="3" max="40" step="0.1"><span>kg</span></span></label>
         <label class="field">Hitrost v programu<span class="inp"><input id="fSpd" type="number" min="60" max="120" step="1"><span>%</span></span></label>
       </div>
@@ -324,6 +325,7 @@
     </div>
   </header>
   <div id="hAlert" class="halert hidden" role="alert"></div>
+  <div id="hrmBar" class="hrmbar hidden"></div>
   <div class="rgrid">
     <div class="top">
       <div class="woT hidden" id="woT">
@@ -391,6 +393,7 @@
     <svg id="vfProf" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="vfClip"><rect id="vfClipR" x="0" y="0" width="0" height="60"/></clipPath></defs><path id="vfPa" fill="#ffffff" opacity=".25"/><path id="vfPb" fill="#ffc93c" opacity=".9" clip-path="url(#vfClip)"/><line id="vfMk" x1="0" x2="0" y1="0" y2="60" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>
   </div>
   <div id="hAlert2" class="halert hidden" role="alert" style="position:absolute;left:24px;right:24px;top:140px"></div>
+  <div id="hrmBar2" class="hrmbar hidden" style="position:absolute;left:24px;right:24px;bottom:190px"></div>
   <div id="vLoad2" class="vload hidden">Nalagam video …</div>
 </div>
 <dialog id="endDlg">

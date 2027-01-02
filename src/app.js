@@ -165,10 +165,10 @@ function renderProfiles() {
   const w = prof();
   $('navAv').style.background = w.color; $('navAv').textContent = (w.name || '?')[0].toUpperCase(); $('navName').textContent = w.name;
   $('pTitle').textContent = 'Podatki: ' + w.name;
-  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
+  $('fName').value = w.name; $('fAge').value = w.age; $('fKg').value = w.kg; $('fFtp').value = w.ftp; $('fHr').value = w.hr || ''; $('fHzB').value = w.hzBase || 'max'; $('fSex').value = w.sex || ''; $('fCm').value = w.cm || ''; $('fLthr').value = w.lthr || ''; $('fLthr').placeholder = 'ocena: ' + Math.round(0.89 * hrMax(w)); $('fBike').value = w.bike; $('fSpd').value = spdOf(w);
   $('fHr').placeholder = 'iz starosti: ' + hrMaxAge(w.age);
   const tot = w.kg + w.bike;
-  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz maks. ${hrMax(w)} utr/min${w.hr ? '' : ' (208 − 0,7 × starost)'}.`;
+  $('pNote').innerHTML = `Skupna teža <b>${fmt(tot)} kg</b> (kolesar + kolo) določa hitrost v klanec in navzdol. Pri 250 W na 8 % klancu: <b>${fmt(steadySpeed(250, 0.08, tot) * spdOf(w) / 100)} km/h</b>${spdOf(w) !== 100 ? ' (hitrost ' + spdOf(w) + ' %)' : ''}. Cone moči iz FTP ${w.ftp} W, cone utripa iz: ${hzBaseLab(w)}${hzLthr(w) || w.hr ? '' : ' (208 − 0,7 × starost)'}. Cona 2: ${hzRange(w, 2).join('–')} utr/min.`;
   const wk = myRides().filter((x) => x.date > Date.now() - 7 * 86400000);
   const sum = (k) => wk.reduce((a, x) => a + (x[k] || 0), 0);
   $('pMini').innerHTML = `<div><small>Ta teden</small><b>${wk.length}</b> <span class="sub">${wk.length === 1 ? 'vožnja' : wk.length === 2 ? 'vožnji' : wk.length < 5 && wk.length ? 'vožnje' : 'voženj'}</span></div><div><small>Čas</small><b>${hms(sum('time')).replace(/:\d\d$/, '')}</b> <span class="sub">h:min</span></div><div><small>Razdalja</small><b>${fmt(sum('dist') / 1000, 0)}</b> <span class="sub">km</span></div><div><small>Vzpon</small><b>${thou(sum('climbed'))}</b> <span class="sub">m</span></div>`;
@@ -194,7 +194,7 @@ $('whoList').addEventListener('click', (e) => {
 });
 $('navWho').addEventListener('click', () => { renderWho(); showView('who'); });
 const num = (v, lo, hi, d) => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
-for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr']) {
+for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex', 'fCm', 'fLthr', 'fHzB']) {
   $(id).addEventListener('change', () => {
     const p = prof();
     p.name = $('fName').value.trim() || p.name;
@@ -204,6 +204,7 @@ for (const id of ['fName', 'fAge', 'fKg', 'fFtp', 'fHr', 'fBike', 'fSpd', 'fSex'
     p.hr = $('fHr').value.trim() ? Math.round(num($('fHr').value, 100, 230, 180)) : null;
     p.bike = num($('fBike').value, 3, 40, p.bike);
     p.spd = Math.round(num($('fSpd').value, 60, 120, spdOf(p)));
+    p.hzBase = $('fHzB').value === 'lthr' ? 'lthr' : undefined;
     p.sex = $('fSex').value || undefined; p.cm = $('fCm').value.trim() ? Math.round(num($('fCm').value, 100, 230, 175)) : undefined; p.lthr = $('fLthr').value.trim() ? Math.round(num($('fLthr').value, 90, 220, 160)) : undefined;
     saveProfiles(); renderProfiles();
   });
@@ -258,6 +259,7 @@ function renderRouteSel() {
     <div class="row between"><span>Smer</span><div class="seg" id="dirSeg"><button data-v="0" class="${S.set.rev ? '' : 'on'}">Naprej</button><button data-v="1" class="${S.set.rev ? 'on' : ''}">Obratno</button></div></div>
     <label class="field" style="font-size:14px;color:#c9d1d9"><span class="row between"><span>Začni pri</span><b id="skV" style="color:var(--acc)"></b></span><input id="sk" class="range" type="range" min="0" max="${maxKm}" step="0.1" value="${S.set.startKm}" aria-label="Začni pri kilometru"></label>
     <div class="sub" style="font-size:13px">${S.set.rev || sx ? 'Najboljši čas se šteje samo za celo pot v smeri naprej.' : best ? 'Tvoj najboljši čas: <b style="color:var(--ink)">' + hms3(best.time) + '</b>' : 'To pot boš vozil prvič.'}</div>`
+    + hrmSelHtml()
     + (r.video ? `<div class="row between" style="flex-wrap:wrap;gap:8px;background:var(--card2);border-radius:12px;padding:8px 12px"><span style="font-size:14px">🎬 Zaslon med vožnjo</span>${S.set.rev ? '<span class="sub" style="font-size:13px">video se pri obratni smeri ne predvaja</span>' : `<div class="seg" id="vsSeg"><button data-v="video" class="${S.set.vscreen !== 'classic' ? 'on' : ''}">Z videom</button><button data-v="classic" class="${S.set.vscreen === 'classic' ? 'on' : ''}">Brez videa</button></div>`}</div>` : '');
   const preview = () => {
     const km = S.set.startKm, xm = km * 1000, pos = routeAt(b, xm), pt = mp.f(pos.lat, pos.lon), frac = xm / b.length;
@@ -270,6 +272,7 @@ function renderRouteSel() {
     $('skV').textContent = km ? fmt(km) + ' km' : 'začetku';
   };
   preview();
+  hrmSelBind();
   if ($('vsSeg')) $('vsSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.vscreen = bt.dataset.v; saveSet(); renderRouteSel(); });
   $('dirSeg').addEventListener('click', (e) => { const bt = e.target.closest('button'); if (!bt) return; S.set.rev = bt.dataset.v === '1'; S.set.startKm = 0; saveSet(); renderRouteSel(); });
   $('sk').addEventListener('input', () => { S.set.startKm = +$('sk').value; preview(); });
@@ -646,6 +649,7 @@ function startRide(r, built, wo, opt = {}) {
   for (const id of ['gT', 'profCard']) $(id).classList.toggle('hidden', !!wo);
   document.querySelector('.rgrid').classList.toggle('wo', !!wo);
   vidStart(true); hReset();
+  R.hrm = (wo && wo.hrz) ? hrmStart(p, wo.hrz) : (!wo && S.set.hrm && S.set.hrm.on) ? hrmStart(p, S.set.hrm.z || 2) : null; hrmUi();
   $('woInt').textContent = '100 %'; $('woMode').textContent = 'Način naklona';
   rideTrPill();
   $('pzB').innerHTML = PZ.map((z) => `<i style="background:${z[2]}"></i>`).join('');
@@ -678,7 +682,8 @@ function tick() {
   if (R.time > 5 && performance.now() - (R.savedT || 0) > 5000) saveResume();
   if (R.wo && !R.paused) woStep(dt);
   let P = Math.max(0, curPower() || 0);
-  if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
+  if (R.hrm && !R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : R.hrm.w;
+  if (R.wo && S.set.demo && !BT.pm.connected && !BT.tr.connected) P = R.paused ? 0 : R.hrm ? R.hrm.w : Math.max(0, Math.round((R.woTarget || 0) + Math.sin(R.wt * 0.9) * 4));
   if (BT.pm.connected && BT.tr.connected && fresh(BT.pm.tP) && fresh(BT.tr.tP) && !R.paused) {
     R.cmpH.push([BT.pm.power, BT.tr.power]); if (R.cmpH.length > 300) R.cmpH.shift();
     if (BT.pm.power > 30 || BT.tr.power > 30) { R.cmpPm += BT.pm.power * dt; R.cmpTr += BT.tr.power * dt; R.cmpT += dt; }
@@ -692,10 +697,11 @@ function tick() {
   const g2 = routeAt(R.b, Math.min(R.b.length, R.x + Math.max(5, R.v * 2))).grade;
   const gs = hGrade(g2 * S.set.strength / 100);
   R.sent = gs;
-  const ergNow = R.wo && !R.woSim && !(R.woSeg && R.woSeg.free);
+  const ergNow = (R.wo && !R.woSim && !(R.woSeg && R.woSeg.free)) || !!R.hrm;
+  hrmTick(dt);
   if (R.paused) { if (!ergNow) sendGrade(0); return; }
   hTick();
-  if (ergNow) sendErg(hErg(R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
+  if (ergNow) sendErg(hErg(R.hrm ? R.hrm.w : R.woTarget + R.corr)); else { if (R.ctl === 'erg') { lastSent = null; lastSentT = 0; } R.ctl = 'sim'; sendGrade(gs); }
   const rho = 1.225 * Math.exp(-here.ele / 8500);
   R.v = stepSpeed(R.v, P, here.grade, R.mass, dt, rho);
   R.k = spdOf(R.p) / 100;
@@ -759,10 +765,10 @@ function draw() {
   } else ce.classList.add('hidden');
   const h = curHr(), hm = hrMax(p);
   setText('mH', h ? String(h) : '–');
-  const hz = h ? zoneOf(HZ, h / hm) : -1;
+  const hz = h ? hzIdx(p, h) : -1;
   setText('hzN', h ? HZ[hz][1] : ''); if (h) $('hzN').style.color = HZ[hz][2];
   $('hzB').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i === hz));
-  setText('mHs', h ? Math.round(h / hm * 100) + ' % maks. (' + hm + ')' : BT.hr.connected ? 'Čakam na podatke …' : 'Merilec utripa ni povezan');
+  setText('mHs', h ? (hzLthr(p) ? Math.round(h / lthrOf(p) * 100) + ' % praga (' + lthrOf(p) + ')' : Math.round(h / hm * 100) + ' % maks. (' + hm + ')') : BT.hr.connected ? 'Čakam na podatke …' : 'Merilec utripa ni povezan');
   setText('mS', fmt(R.v * (R.k || 1) * 3.6));
   const c = curCad();
   setText('mC', c != null ? String(Math.round(c)) : '–');
@@ -1043,6 +1049,9 @@ const WL = [
   { id: 'b-dual75', cat: 'Hujšanje', name: 'Cona 2 + sweet spot 75 min', desc: 'Najprej dolgo enakomerno, nato dva sweet spot bloka. Veliko kalorij in hkrati napredek v moči.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(25, 68, 'Cona 2'), re_(2, 10, 88, 'Sweet spot', 5, 60, 'Lahko'), rp_(10, 60, 40, 'Ohlajanje')] },
 
   { id: 'b-end2h', cat: 'Vzdržljivost', name: 'Vzdržljivost 2 h', desc: 'Dolga osnovna vožnja v coni 2. Temelj za vse ostalo.', b: [rp_(10, 45, 65, 'Ogrevanje'), st_(100, 68, 'Cona 2'), rp_(10, 60, 40, 'Ohlajanje')] },
+  { id: 'b-hr60', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 60 min', desc: 'Trenažer sam prilagaja moč, da ostaneš v coni 2 srčnega utripa. Po 3 minutah ogrevanja program vsakih 10 s popravi moč za nekaj vatov. Gradi osnovno vzdržljivost; potreben je merilec utripa.', b: [st_(60, 65, 'Cona 2 po utripu')] },
+  { id: 'b-hr90', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 90 min', desc: 'Kot 60-minutna, a daljša. Na koncu v Statistiki vidiš aerobni razkorak: koliko je padla moč pri istem utripu.', b: [st_(90, 65, 'Cona 2 po utripu')] },
+  { id: 'b-hr120', cat: 'Vzdržljivost', hrz: 2, name: 'Cona 2 po utripu · 2 h', desc: 'Dolga vožnja v coni 2, trenažer drži utrip. Pij in jej med vožnjo (30–60 g ogljikovih hidratov na uro).', b: [st_(120, 65, 'Cona 2 po utripu')] },
   { id: 'b-cad60', cat: 'Vzdržljivost', name: 'Cona 2 s kadenčnimi vajami', desc: 'Enakomerno v coni 2, vsakih 10 minut 2 minuti z visoko kadenco (105–115). Izboljša tehniko pedaliranja.', b: [rp_(10, 45, 65, 'Ogrevanje'), re_(4, 8, 68, 'Cona 2', 2, 68, 'Visoka kadenca', '105–115'), rp_(8, 60, 40, 'Ohlajanje')] },
 
   { id: 'b-ss3x12', cat: 'Sweet spot', name: 'Sweet spot 3 × 12', desc: '88–93 % FTP: veliko koristi za FTP ob zmerni utrujenosti.', b: [WARM, re_(3, 12, 90, 'Sweet spot', 4, 50), COOL] },
@@ -1134,7 +1143,7 @@ function renderWorkouts() {
   $('woToLib').addEventListener('click', (e) => { e.preventDefault(); S.lwsel = w.id; renderLibWorkouts(); setLibTab('workouts'); showView('library'); });
   $('woGo').addEventListener('click', () => {
     const r = S.woRoute ? routeById(S.set.routeId) : null;
-    const wo = Object.assign({ id: w.id, name: w.name, test: w.test }, woExpand(w.b));
+    const wo = Object.assign({ id: w.id, name: w.name, test: w.test, hrz: w.hrz }, woExpand(w.b));
     if (r) startRide(r, getBuilt(r), wo); else startRide(FLAT.r, FLAT.b, wo);
   });
 }
@@ -1457,7 +1466,7 @@ function analyze(rec, p, time, dist, climbed, kj) {
   const np = npOf(P), ftp = p.ftp, hm = hrMax(p), ifac = np / ftp;
   const pz = new Array(PZ.length).fill(0), hz = new Array(HZ.length).fill(0);
   for (const x of P) pz[zoneOf(PZ, x / ftp)]++;
-  for (const x of hrs) hz[zoneOf(HZ, x / hm)]++;
+  for (const x of hrs) hz[hzIdx(p, x)]++;
   const best = {}; for (const [w] of DUR) { const v = bestAvg(P, w); if (v != null) best[w] = Math.round(v); }
   const out = {
     time, dist, climbed, kj,
@@ -1712,6 +1721,7 @@ document.title = 'Trenažer ' + APP_VERSION;
       LS.set('migrated.workouts', true);
       for (const p of S.profiles) { const bd = await rGet('kv/' + BK(p.id)); if (bd) LS.set(BK(p.id), bd); }
       for (const p of S.profiles) { const fd = await rGet('kv/food.' + p.id); if (fd) LS.set('food.' + p.id, fd); }
+      { const ff = await rGet('kv/food.family'); if (ff) LS.set('food.family', ff); }
       for (const p of S.profiles) { const d = await rGet('kv/' + RK(p.id)); if (d) LS.set(RK(p.id), d); else { try { localStorage.removeItem('trz.' + RK(p.id)); } catch (e) { } } }
     } catch (e) { remoteFail(e); }
   }
