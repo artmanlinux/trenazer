@@ -1722,6 +1722,7 @@ document.title = 'Trenažer ' + APP_VERSION;
       for (const p of S.profiles) { const bd = await rGet('kv/' + BK(p.id)); if (bd) LS.set(BK(p.id), bd); }
       for (const p of S.profiles) { const fd = await rGet('kv/food.' + p.id); if (fd) LS.set('food.' + p.id, fd); }
       { const ff = await rGet('kv/food.family'); if (ff) LS.set('food.family', ff); }
+      { const fd = await rGet('kv/food.db'); if (fd) { LS.set('food.db', fd); applyDb(); } }
       for (const p of S.profiles) { const d = await rGet('kv/' + RK(p.id)); if (d) LS.set(RK(p.id), d); else { try { localStorage.removeItem('trz.' + RK(p.id)); } catch (e) { } } }
     } catch (e) { remoteFail(e); }
   }
@@ -1733,5 +1734,5 @@ document.title = 'Trenažer ' + APP_VERSION;
   setTimeout(upgradeRides, 1500);
   if (!idb) toast('Shranjevanje v tem brskalniku ne deluje: poti in vožnje bodo pozabljene ob zaprtju.', 6000);
 })();
-window.__T = { hErg: (...x) => hErg(...x), hGrade: (...x) => hGrade(...x), HG: () => HG, energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
+window.__T = { hErg: (...x) => hErg(...x), hGrade: (...x) => hGrade(...x), HG: () => HG, energy: (...x) => energy(...x), fstore: (...x) => fstore(...x), dayPlan: (...x) => dayPlan(...x), mealCands: (...x) => mealCands(...x), S, R, BT, loadFiles, dbPut, analyze, renderAll, renderWho, showView, flushOutbox, REMOTE, renderArchive, formNow, recommend, milestones, upgradeRides, addBody, rideExtras, findClimbs };
 }

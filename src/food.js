@@ -71,6 +71,36 @@ const FOODS = {
   med: ['med', 304, 0.3, 82, 0, 'ostalo', '']
 };
 // skupine sezonskih živil: jed vzame prvo, ki je ta mesec na voljo (po vrstnem redu, zamaknjeno po dnevu)
+/* Dodatna živila za vnos lastnih obrokov (niso v samodejnem jedilniku): tudi predelana hrana, pijače, športna prehrana. Na 100 g oz. 100 ml. */
+Object.assign(FOODS, {
+  belikruh: ['beli kruh', 265, 9, 49, 3.2, 'zita', 'g'], rzenikruh: ['rženi kruh', 250, 8.5, 48, 3.3, 'zita', 'g'], testbele: ['testenine (bele)', 358, 12.5, 72, 1.5, 'zita', 'g'],
+  rizbeli: ['beli riž', 355, 7, 79, 0.6, 'zita', ''], kuskus: ['kuskus', 360, 12.8, 72, 0.6, 'zita', 'g'], kvinoja: ['kvinoja', 368, 14, 64, 6, 'zita', ''],
+  musli: ['musli (brez dodanega sladkorja)', 360, 10, 63, 6.5, 'zita', 'gn'], kkosmici: ['koruzni kosmiči', 380, 7, 84, 0.9, 'zita', ''], krekerji: ['krekerji', 430, 9, 70, 12, 'zita', 'g'],
+  rogljic: ['rogljič (masleni)', 406, 8, 46, 21, 'zita', 'gde'], burek: ['burek s sirom', 300, 8, 25, 19, 'zita', 'gd'], pica: ['pica margerita', 250, 11, 31, 9, 'zita', 'gd'],
+  palacinke: ['palačinke', 225, 6.5, 28, 9.5, 'zita', 'gde'], njoki: ['krompirjevi njoki', 150, 3.5, 32, 0.5, 'zita', 'g'], struklji: ['skutni štruklji', 230, 9, 28, 9, 'zita', 'gde'],
+  pomfri: ['pomfrit', 310, 3.4, 41, 15, 'zita', ''], grah: ['grah', 80, 5.4, 14, 0.4, 'zel', ''], koruza: ['sladka koruza', 86, 3.3, 19, 1.2, 'zel', ''],
+  tofu: ['tofu', 125, 13, 2, 7, 'strocnice', ''], humus: ['humus', 166, 8, 14, 9.6, 'strocnice', ''],
+  pisbedra: ['piščančja bedra', 180, 18, 0, 12, 'meso', 'm'], mletomes: ['mleto meso (mešano)', 250, 18, 0, 20, 'meso', 'mp'], teletina: ['teletina', 110, 21, 0, 2.5, 'meso', 'm'],
+  prsut: ['pršut', 250, 27, 0, 16, 'meso', 'mp'], salama: ['salama', 390, 20, 1, 34, 'meso', 'mp'], sunka: ['kuhana šunka', 110, 18, 1.5, 3.5, 'meso', 'mp'],
+  hrenovka: ['hrenovke', 270, 12, 2, 24, 'meso', 'mp'], klobasa: ['kranjska klobasa', 300, 14, 1, 27, 'meso', 'mp'], pasteta: ['pašteta', 300, 11, 3, 27, 'meso', 'mp'],
+  tuna: ['tuna v lastnem soku', 110, 25, 0, 1, 'meso', 'f'], losos: ['losos', 200, 20, 0, 13, 'meso', 'f'], oslic: ['oslič', 80, 17, 0, 1.2, 'meso', 'f'], sardele: ['sardele', 135, 20, 0, 6, 'meso', 'f'],
+  jogsad: ['sadni jogurt', 95, 3.3, 15, 2.5, 'mlecno', 'd'], grjog: ['grški jogurt', 95, 9, 4, 5, 'mlecno', 'd'], kefir: ['kefir', 60, 3.3, 4.5, 3.2, 'mlecno', 'd'],
+  mlekopos: ['posneto mleko', 35, 3.4, 5, 0.1, 'mlecno', 'd'], smetana: ['kisla smetana', 190, 2.8, 3.5, 18, 'mlecno', 'd'], maslo: ['maslo', 740, 0.7, 0.6, 82, 'mlecno', 'd'],
+  parmezan: ['trdi sir (parmezan)', 400, 33, 0, 30, 'mlecno', 'd'], mocarela: ['mocarela', 250, 18, 2, 19, 'mlecno', 'd'], sirnamaz: ['sirni namaz', 250, 6, 4, 23, 'mlecno', 'd'],
+  sladoled: ['sladoled', 207, 3.5, 24, 11, 'mlecno', 'de'],
+  avokado: ['avokado', 160, 2, 8.5, 14.7, 'sadje', ''], pomaranca: ['pomaranča', 47, 0.9, 11.8, 0.1, 'sadje', ''], mandarina: ['mandarina', 53, 0.8, 13, 0.3, 'sadje', ''],
+  kivi: ['kivi', 61, 1.1, 14.7, 0.5, 'sadje', ''], breskev: ['breskev', 39, 0.9, 9.5, 0.3, 'sadje', ''], lubenica: ['lubenica', 30, 0.6, 7.6, 0.2, 'sadje', ''],
+  cesnje: ['češnje', 63, 1.1, 16, 0.2, 'sadje', ''], maline: ['maline', 52, 1.2, 12, 0.7, 'sadje', ''], rozine: ['rozine', 299, 3, 79, 0.5, 'sadje', ''], datlji: ['datlji', 282, 2.5, 75, 0.4, 'sadje', ''],
+  mandlji: ['mandlji', 580, 21, 22, 50, 'ostalo', 'n'], arasidi: ['arašidi', 567, 26, 16, 49, 'ostalo', 'n'], arasmaslo: ['arašidovo maslo', 590, 25, 20, 50, 'ostalo', 'n'],
+  soncnice: ['sončnična semena', 584, 21, 20, 51, 'ostalo', ''], chia: ['chia semena', 486, 17, 42, 31, 'ostalo', ''],
+  mlcokolada: ['mlečna čokolada', 535, 7.7, 59, 30, 'ostalo', 'd'], tcokolada: ['temna čokolada (70 %)', 580, 7.8, 46, 43, 'ostalo', ''], piskoti: ['piškoti', 480, 6, 68, 20, 'ostalo', 'gde'],
+  potica: ['orehova potica', 380, 7, 50, 17, 'ostalo', 'gden'], cips: ['čips', 536, 6.5, 53, 34, 'ostalo', ''], marmelada: ['marmelada', 250, 0.4, 62, 0.1, 'ostalo', ''],
+  sladkor: ['sladkor', 400, 0, 100, 0, 'ostalo', ''], sonolje: ['sončnično olje', 884, 0, 0, 100, 'ostalo', ''], majoneza: ['majoneza', 680, 1, 1, 75, 'ostalo', 'e'], kecap: ['kečap', 110, 1.2, 26, 0.2, 'ostalo', ''],
+  sok: ['sadni sok (100 %)', 45, 0.5, 10.5, 0.1, 'ostalo', ''], gazirana: ['gazirana pijača', 42, 0, 10.6, 0, 'ostalo', ''], pivo: ['pivo', 43, 0.5, 3.6, 0, 'ostalo', 'g'], vino: ['vino', 82, 0.1, 2.6, 0, 'ostalo', ''],
+  ploscica: ['energijska ploščica', 400, 8, 65, 12, 'ostalo', 'gn'], gel: ['energijski gel', 270, 0, 68, 0, 'ostalo', ''], izo: ['izotonični napitek', 24, 0, 6, 0, 'ostalo', ''],
+  protein: ['beljakovinski prašek', 380, 75, 8, 6, 'ostalo', 'd'],
+});
+
 const FGROUP = {
   '@surova': ['paradiznik', 'paprika', 'kumare', 'koleraba', 'korenje', 'radic'],
   '@kuhana': ['blitva', 'brokoli', 'bucka', 'strocji', 'spinaca', 'cvetaca', 'buca', 'ohrovt', 'gobe', 'por', 'korenje', 'zelje'],
